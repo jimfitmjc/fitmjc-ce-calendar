@@ -3970,6 +3970,7 @@ async function confirmCancelEvent() {
   try {
     await spUpdate(detailEventId, {
       CE_Status: 'Cancelled',
+      CE_CancellationNoticeSent: null,   // each Cancel from the app gets one notice; the cancellation flow stamps it once sent
       CE_CancellationReason: reason
     });
     const idx = events.findIndex(e => e.id === detailEventId);
