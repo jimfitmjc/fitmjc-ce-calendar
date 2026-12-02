@@ -1440,7 +1440,7 @@ let liveDataStale = false;
 // ── LIVE ROSTER + AVAILABILITY ──────────────────────────────
 async function fetchProviderRoster() {
   const token = await getToken();
-  const url = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PROVIDERS_LIST_ID}/items?expand=fields($select=Title,CE_Email,CE_ClinicDirectorEmail,CE_ClinicLocation,CE_ParticipationLevel,CE_Active,CE_HireDate,CE_MarketYears,CE_HolidayPreferences,CE_SurveyType,CE_SurveySubmittedDate,CE_SurveyPeriodYear)&$top=999`;
+  const url = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PROVIDERS_LIST_ID}/items?expand=fields($select=Title,CE_Email,CE_ClinicDirectorEmail,CE_ClinicLocation,CE_ParticipationLevel,CE_Active,CE_HireDate,CE_MarketYears,CE_HolidayPreferences,CE_SurveyType,CE_SurveySubmittedDate,CE_SurveyPeriodYear,CE_LeaveStart,CE_LeaveReturn,CE_PriorLeaveDays)&$top=999`;
   const data = await graphFetch(url, token);
   return (data.value || [])
     .filter(item => !!item.fields.CE_Active) // CE_Active = Yes is the inclusion criterion
@@ -1458,6 +1458,9 @@ async function fetchProviderRoster() {
         surveyType: f.CE_SurveyType?.Value || f.CE_SurveyType || '',
         surveySubmitted: spDateOnly(f.CE_SurveySubmittedDate),
         surveyPeriodYear: f.CE_SurveyPeriodYear || '',
+        leaveStart: spDateOnly(f.CE_LeaveStart),      // first day of leave
+        leaveReturn: spDateOnly(f.CE_LeaveReturn),    // first day back (blank = still on leave)
+        priorLeaveDays: Number(f.CE_PriorLeaveDays) || 0,  // days from earlier, finished leaves
       };
     })
     .filter(p => p.name && p.email);
@@ -1508,10 +1511,12 @@ async function loadRosterAndAvailability() {
   initPersonPickers();
 }
 
+// emails: tried in order when saving the CE Team Member field, so a SharePoint
+// display name that differs from the name here still resolves.
 const CE_TEAM_MEMBERS = [
-  { name: 'Krista Schoutko', role: 'CE Director' },
-  { name: 'Winnie Wilson',   role: 'CE Coordinator' },
-  { name: 'Peyton Brown',    role: 'CE Coordinator' },
+  { name: 'Krista Schoutko', role: 'CE Director',    emails: ['krista@fitmjc.com', 'krista.schoutko@fitmjc.com'] },
+  { name: 'Winnie Wilson',   role: 'CE Coordinator', emails: ['winnie.wilson@fitmjc.com', 'winnie@fitmjc.com'] },
+  { name: 'Peyton Brown',    role: 'CE Coordinator', emails: ['peyton@fitmjc.com', 'peyton.brown@fitmjc.com'] },
 ];
 
 // ── PERSON PICKER (typeahead, single or multi select) ──────
@@ -2328,16 +2333,19 @@ async function eventToSpFieldsWithPeople(formData) {
   // name matching — names selected via the picker always come from
   // PROVIDER_ROSTER or CE_TEAM_MEMBERS, so this avoids the silent-failure
   // case where a near-miss name match returns null.
-  const rosterEmailFor = (name) => {
-    const p = PROVIDER_ROSTER.find(p => p.name.toLowerCase() === name.toLowerCase());
-    return p ? p.email : null;
+  const rosterEmailsFor = (name) => {
+    const n = name.toLowerCase();
+    const p = PROVIDER_ROSTER.find(p => p.name.toLowerCase() === n);
+    const m = CE_TEAM_MEMBERS.find(m => m.name.toLowerCase() === n);
+    return [...(p ? [p.email] : []), ...((m && m.emails) || [])];
   };
   // Exact email, then exact display name. Anyone who can't be found is
   // reported instead of being silently dropped or swapped for someone else.
   const unresolved = [];
   const resolvePerson = async (name) => {
-    const email = rosterEmailFor(name);
-    const id = (email && await resolveUserEmail(email)) || await resolveUserEmail(name);
+    let id = null;
+    for (const email of rosterEmailsFor(name)) { id = await resolveUserEmail(email); if (id) break; }
+    if (!id) id = await resolveUserEmail(name);
     if (!id) unresolved.push(name);
     return id;
   };
@@ -2480,6 +2488,26 @@ function yearsAtFit(hire, onDate) {
   while (milestoneDate(hire, k + 1) <= onDate) k++;
   return k;
 }
+// Leave of absence (any reason) pauses tenure: time already earned is kept and every later
+// milestone moves back by the days on leave. Counted up to onDate, so an open leave keeps pausing.
+function leaveDaysBy(p, onDate) {
+  let days = p.priorLeaveDays || 0;
+  if (p.leaveStart && onDate > p.leaveStart) {
+    const end = p.leaveReturn && p.leaveReturn < onDate ? p.leaveReturn : onDate;
+    days += Math.max(0, dDiff(p.leaveStart, end));
+  }
+  return days;
+}
+function tenureStart(p, onDate) { return dAdd(p.hireDate, leaveDaysBy(p, onDate)); }
+// On leave for any day of the Mon–Sun week whose Saturday is `sat`
+function onLeaveWeek(p, sat) {
+  if (!p || !p.leaveStart) return false;
+  const mon = dAdd(sat, -5), sun = dAdd(sat, 1);
+  return p.leaveStart <= sun && (!p.leaveReturn || p.leaveReturn > mon);
+}
+function leaveText(p) {
+  return p.leaveReturn ? `on leave ${fmtShort(p.leaveStart)} – back ${fmtShort(p.leaveReturn)}` : `on leave since ${fmtShort(p.leaveStart)} (return date not set)`;
+}
 function trackOf(p) { const y = p.marketYears || 0; return y >= 10 ? 3 : y >= 5 ? 2 : 1; }
 // -> {kind:'weeks'|'events'|'team'|'inactive'|'legacy', n, per, label}
 function tierOn(p, onDate) {
@@ -2492,7 +2520,7 @@ function tierOn(p, onDate) {
       ? { kind: 'team', label: 'Team events only' }
       : { kind: 'legacy', label: 'No hire date' };
   }
-  const t = trackOf(p), y = yearsAtFit(p.hireDate, onDate);
+  const t = trackOf(p), y = yearsAtFit(tenureStart(p, onDate), onDate);
   if (t === 1) {   // Track 1: 2 weeks/month for the first 2 years, 1 week/month + Team until the 5-year mark (11/11/26)
     if (y <= 1) return { kind: 'weeks', n: 2, label: '2 weeks / month' };
     if (y <= 4) return { kind: 'weeks', n: 1, label: '1 week / month + Team' };
@@ -2507,7 +2535,11 @@ function tierOn(p, onDate) {
 }
 function rosterByName(name) { return PROVIDER_ROSTER.find(p => p.name.toLowerCase() === String(name).toLowerCase()); }
 // Out for a week = personal blackout, or the whole week is closed (e.g. Thanksgiving, Christmas)
-function isOut(email, sat) { return !!CLOSED_SATS[sat] || BLACKOUT_SET.has(`${email}|${sat}`); }
+function isOut(email, sat) {
+  if (CLOSED_SATS[sat] || BLACKOUT_SET.has(`${email}|${sat}`)) return true;
+  const p = PROVIDER_ROSTER.find(x => x.email === email);
+  return onLeaveWeek(p, sat);
+}
 function closedWeekName(dateStr) { return dateStr ? CLOSED_SATS[dAdd(mondayOf(dateStr), 5)] || '' : ''; }
 function isBlackedOut(email, dateStr) { return isOut(email, dAdd(mondayOf(dateStr), 5)); }
 
@@ -2531,6 +2563,7 @@ function assignmentWarning(name, dateStr, isTeamEvent) {
   if (!p || !dateStr) return '';
   const closed = closedWeekName(dateStr);
   if (closed) return `${closed} week is closed for CE events — no one should be scheduled.`;
+  if (onLeaveWeek(p, dAdd(mondayOf(dateStr), 5))) return `${p.name} is ${leaveText(p)}.`;
   if (isBlackedOut(p.email, dateStr)) return `${p.name} blacked out this week in their availability survey.`;
   if (isTeamEvent) return '';
   const t = tierOn(p, dateStr);
@@ -2634,7 +2667,8 @@ function generateRotation(year, keepRows, fromMon) {
       const t = tierOn(p, tierDate);
       if (t.kind !== 'weeks') return;
       const already = mw.filter(w => result.has(rotKey(w.mon, p.email))).map(w => w.mon);
-      const q = t.n - already.length;
+      const leaveWeeks = mw.filter(w => onLeaveWeek(p, w.sat)).length;
+      const q = Math.min(t.n, mw.length - leaveWeeks) - already.length;   // on leave part of the month: fewer weeks owed
       if (q <= 0) return;
       const avail = mw.filter(w => !already.includes(w.mon) && (!fromMon || w.mon >= fromMon) && !isOut(p.email, w.sat));
       need.push({ p, q, avail, chosen: already.slice() });
@@ -2803,7 +2837,7 @@ function rotTrimToTier() {
   ROT.draft.forEach(r => { load[r.weekStart] = (load[r.weekStart] || 0) + 1; });
   const removed = [];
   // Closed weeks (e.g. Thanksgiving, Christmas): nobody is on, including weeks placed by hand.
-  [...ROT.draft.values()].filter(r => r.weekStart >= from && CLOSED_SATS[dAdd(r.weekStart, 5)]).forEach(r => {
+  [...ROT.draft.values()].filter(r => r.weekStart >= from && (CLOSED_SATS[dAdd(r.weekStart, 5)] || onLeaveWeek(PROVIDER_ROSTER.find(x => x.email === r.email), dAdd(r.weekStart, 5)))).forEach(r => {
     const key = rotKey(r.weekStart, r.email);
     ROT.draft.delete(key); ROT.trimmed.set(key, r); load[r.weekStart]--; removed.push(r);
   });
@@ -2886,7 +2920,18 @@ function rotChecks() {
     });
   }
   over.sort((a, b) => a.month - b.month || a.name.localeCompare(b.name));
-  return { clashes, over };
+  const today = localYmd(new Date());
+  const leaveEvents = [];
+  events.filter(e => e.status !== 'Cancelled' && e.date && e.date >= today).forEach(e => {
+    const names = [e.provider, ...String(e.providers || '').split(';')].map(x => (x || '').trim()).filter(Boolean);
+    names.forEach(n => {
+      const p = rosterByName(n);
+      if (p && onLeaveWeek(p, dAdd(mondayOf(e.date), 5))) leaveEvents.push({ name: p.name, title: e.title, date: e.date, month: Number(dAdd(mondayOf(e.date), 5).slice(5, 7)) });
+    });
+  });
+  const onLeave = PROVIDER_ROSTER.filter(p => p.leaveStart && (!p.leaveReturn || p.leaveReturn > today))
+    .map(p => ({ name: p.name, text: leaveText(p) })).sort((a, b) => a.name.localeCompare(b.name));
+  return { clashes, over, leaveEvents, onLeave };
 }
 
 async function rotSave() {
@@ -2995,7 +3040,7 @@ function renderRotation() {
   }).join('');
 
   const monthTabs = MONTH_ABBR.map((m, i) => `<button type="button" class="rot-month${ROT.month === i + 1 ? ' active' : ''}" onclick="rotSetMonth(${i + 1})">${m}</button>`).join('');
-  const chk = ROT.draft.size ? rotChecks() : { clashes: [], over: [] };
+  const chk = ROT.draft.size ? rotChecks() : { clashes: [], over: [], leaveEvents: [], onLeave: [] };
   const jump = (m, text) => `<button type="button" class="rot-link" onclick="rotSetMonth(${m})">${text}</button>`;
   const clashHtml = chk.clashes.length
     ? chk.clashes.map(c => `<li>${jump(c.month, `${escHtml(c.name)} — week of ${fmtShort(c.mon)}`)}</li>`).join('') : '<li>None</li>';
@@ -3049,6 +3094,8 @@ function renderRotation() {
         <ul>
           <li><strong>Blacked out on an assigned week (${chk.clashes.length}):</strong><ul>${clashHtml}</ul></li>
           <li><strong>More weeks than their tier allows (${chk.over.length}):</strong><ul>${overHtml}</ul></li>
+          <li><strong>Assigned to an event while on leave (${chk.leaveEvents.length}):</strong><ul>${chk.leaveEvents.length ? chk.leaveEvents.map(x => `<li>${escHtml(x.name)} — ${escHtml(x.title)}, ${fmtShort(x.date)}</li>`).join('') : '<li>None</li>'}</ul></li>
+          <li><strong>On leave (${chk.onLeave.length}):</strong><ul>${chk.onLeave.length ? chk.onLeave.map(x => `<li>${escHtml(x.name)} — ${escHtml(x.text)}</li>`).join('') : '<li>None</li>'}</ul></li>
         </ul>
       </div>
       <div class="rot-card"><h2>Tier changes in ${year}</h2>
