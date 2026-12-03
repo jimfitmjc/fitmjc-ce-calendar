@@ -1149,7 +1149,8 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
    <div class="foot-btns">
       <button class="btn-ghost" onclick="closeModal('detailModal')">Close</button>
       <button class="btn-danger" id="dm-cancel-btn" onclick="openCancelModal()" style="display:none"><i class="ti ti-ban" style="font-size:13px"></i> Cancel event</button>
-      <button class="btn-primary" onclick="openEditFromDetail()"><i class="ti ti-edit" style="font-size:13px"></i> Edit event</button>
+      <button class="btn-primary" id="dm-reinstate-btn" onclick="openModal('reinstateModal')" style="display:none"><i class="ti ti-rotate" style="font-size:13px"></i> Reinstate event</button>
+      <button class="btn-primary" id="dm-edit-btn" onclick="openEditFromDetail()"><i class="ti ti-edit" style="font-size:13px"></i> Edit event</button>
     </div>
   </div>
 </div>
@@ -1297,6 +1298,26 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 </div>
 
   <!-- ── CANCEL EVENT MODAL ─────────────────────────────────── -->
+<div class="modal-bg" id="reinstateModal">
+<div class="modal" style="max-width:480px">
+  <div class="modal-head">
+    <div class="modal-head-top">
+      <div class="modal-title">Reinstate Event</div>
+      <button class="modal-close" onclick="closeModal('reinstateModal')"><i class="ti ti-x"></i></button>
+    </div>
+  </div>
+  <div class="modal-body">
+    <p style="font-size:14px;color:var(--text2);margin-bottom:.5rem;">This puts the event back on the calendar as <strong>Scheduled</strong>.</p>
+    <p style="font-size:14px;color:var(--text2);">Everyone assigned to it will get a new confirmation request and must confirm again, including anyone who had already confirmed. Check the date, time and providers before reinstating.</p>
+  </div>
+  <div class="modal-foot" style="justify-content:flex-end">
+    <div class="foot-btns">
+      <button class="btn-ghost" onclick="closeModal('reinstateModal')">Go back</button>
+      <button class="btn-primary" id="reinstate-confirm-btn" onclick="confirmReinstateEvent()">Reinstate</button>
+    </div>
+  </div>
+</div>
+</div>
 <div class="modal-bg" id="cancelModal">
 <div class="modal" style="max-width:480px">
   <div class="modal-head">
@@ -2457,6 +2478,12 @@ const dFmt   = d => d.toISOString().slice(0, 10);
 const dAdd   = (s, n) => { const d = dParse(s); d.setUTCDate(d.getUTCDate() + n); return dFmt(d); };
 const dDiff  = (a, b) => Math.round((dParse(b) - dParse(a)) / 86400000);
 function mondayOf(s) { const dow = dParse(s).getUTCDay(); return dAdd(s, -((dow + 6) % 7)); }
+// Event times are stored for Central time; show and edit them in Central whatever time zone the browser is in
+function ctHM(raw) {
+  const s = new Date(raw).toLocaleTimeString('en-GB', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hour12: false });
+  const [h, m] = s.split(':').map(Number);
+  return { h: h % 24, m };
+}
 function localYmd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function spDateOnly(v) {
   if (!v) return '';
@@ -3371,7 +3398,7 @@ function renderWeek() {
     const dateStr = d.toISOString().split('T')[0];
     (evMap[dateStr] || []).forEach(ev => {
       const evDate = ev.timeRaw ? new Date(ev.timeRaw) : null;
-      const h = evDate ? evDate.getHours() : START_HOUR;
+      const h = evDate ? ctHM(ev.timeRaw).h : START_HOUR;
       const slot = Math.max(START_HOUR, Math.min(END_HOUR, h));
       buckets[di][slot].push(ev);
     });
@@ -3393,7 +3420,7 @@ function renderWeek() {
       html += `<div class="week-slot">`;
       (buckets[di][h] || []).forEach(ev => {
         const t = ev.timeRaw
-          ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true})
+          ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'})
           : '';
         const prov = ev.provider || (ev.providers ? ev.providers.split(';')[0].trim() : '');
         html += `<div class="week-ev s-${ev.status}" onclick="openDetailModal('${ev.id}')" title="${ev.title}${t ? ' · ' + t : ''}${prov ? ' · ' + prov : ''}">
@@ -3528,7 +3555,7 @@ function renderCalendar() {
         dayEvs.slice(0, MAX_VISIBLE).forEach(ev => {
           const chip = document.createElement('div');
           chip.className = `ev-chip s-${ev.status}`;
-          const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true}) : '';
+          const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'}) : '';
           chip.textContent = (t ? t + ' ' : '') + ev.title;
           chip.title = ev.title;
           chip.onclick = () => openDetailModal(ev.id);
@@ -3560,7 +3587,7 @@ function renderList() {
   }
   lv.innerHTML = '<div class="list-view">' + evs.map(ev => {
     const d = new Date(ev.date + 'T12:00:00');
-    const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true}) : '';
+    const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'}) : '';
     const provList = [ev.provider, ev.providers].filter(Boolean).join('; ');
     return `<div class="list-item" onclick="openDetailModal('${ev.id}')">
       <div class="list-date">
@@ -3611,7 +3638,7 @@ async function openDetailModal(id) {
   document.getElementById('dm-title').textContent = ev.title;
 
   const d = new Date(ev.date + 'T12:00:00');
-  const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true}) : '';
+  const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'}) : '';
   const statusIcon = {Scheduled:'ti-clock',Confirmed:'ti-circle-check',Completed:'ti-check',Cancelled:'ti-ban'}[ev.status] || 'ti-clock';
   const isWeekend  = d.getDay() === 0 || d.getDay() === 6;
   const catColor   = ev.category === 'Physician Meeting'
@@ -3770,6 +3797,11 @@ async function openDetailModal(id) {
   if (cancelBtn) {
     cancelBtn.style.display = (currentUser.isEditor && ev.status !== 'Cancelled') ? 'inline-flex' : 'none';
   }
+  // A cancelled event can't be edited (saving the form would quietly un-cancel it); it has to be reinstated on purpose
+  const reinstateBtn = document.getElementById('dm-reinstate-btn');
+  if (reinstateBtn) reinstateBtn.style.display = (currentUser.isEditor && ev.status === 'Cancelled') ? 'inline-flex' : 'none';
+  const editBtn = document.getElementById('dm-edit-btn');
+  if (editBtn) editBtn.style.display = ev.status === 'Cancelled' ? 'none' : '';
 
   openModal('detailModal');
 }
@@ -3833,8 +3865,8 @@ function openEditFromDetail() {
   document.getElementById('f-teamEvent').checked  = ev.teamEvent === 'yes';
 
   if (ev.timeRaw) {
-    const t = new Date(ev.timeRaw);
-    document.getElementById('f-time').value = `${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+    const t = ctHM(ev.timeRaw);
+    document.getElementById('f-time').value = `${String(t.h).padStart(2,'0')}:${String(t.m).padStart(2,'0')}`;
   }
 
   openModal('formModal');
@@ -3908,7 +3940,8 @@ async function saveEvent() {
     provider: providerPicker.getValue(),
     providers:providersPicker.getValue(),
     ceTeam:   ceTeamPicker.getValue(),
-    schedBy:  document.getElementById('f-schedby').value.trim(),
+    // Event Scheduled By is a required SharePoint column: a blank one makes every flow's trigger fail on this event
+    schedBy:  document.getElementById('f-schedby').value.trim() || currentUser.name || currentUser.email,
     arrivalTime: document.getElementById('f-arrivaltime').value.trim(),
     duration:    document.getElementById('f-duration').value.trim(),
     notes:    document.getElementById('f-notes').value.trim(),
@@ -3988,6 +4021,44 @@ async function confirmCancelEvent() {
   }
 }
   
+// Reinstate: mark this event's confirmation records Removed, then set the event back to Scheduled.
+// Provider Confirmation v2 then treats everyone still assigned as re-added: Pending, fresh request, reminder clock restarted.
+async function confirmReinstateEvent() {
+  const btn = document.getElementById('reinstate-confirm-btn');
+  btn.disabled = true; btn.textContent = 'Reinstating...';
+  try {
+    const token = await getToken();
+    let url = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_CONFIRMATIONS_LIST_ID}/items?expand=fields($select=CE_EventId,CE_Confirmed)&$top=999`;
+    const mine = [];
+    while (url) {
+      const data = await graphFetch(url, token);
+      (data.value || []).forEach(it => { if (it.fields.CE_EventId == detailEventId) mine.push(it); });
+      url = data['@odata.nextLink'] || null;
+    }
+    for (const it of mine) {
+      const st = it.fields.CE_Confirmed?.Value || it.fields.CE_Confirmed || '';
+      if (st === 'Removed') continue;
+      const res = await fetch(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_CONFIRMATIONS_LIST_ID}/items/${it.id}/fields`, {
+        method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ CE_Confirmed: 'Removed' })
+      });
+      if (!res.ok) throw new Error(`Confirmation reset failed: ${await res.text()}`);
+    }
+    await spUpdate(detailEventId, { CE_Status: 'Scheduled', CE_CancellationReason: '' });
+    const idx = events.findIndex(e => e.id === detailEventId);
+    if (idx >= 0) { events[idx].status = 'Scheduled'; events[idx].cancelReason = ''; }
+    closeModal('reinstateModal');
+    closeModal('detailModal');
+    showToast('Event reinstated ✓ — providers will be asked to confirm again', 'success');
+    render();
+  } catch (e) {
+    console.error('Reinstate error', e);
+    showToast('Reinstating failed — check console', 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Reinstate';
+  }
+}
+
 async function deleteCurrentEvent() {
   if (!editingEventId) return;
   const ev = events.find(e => e.id === editingEventId);
@@ -4252,7 +4323,7 @@ function mobRenderAgenda() {
 function mobEventCard(e) {
   const dotColor = e.status === 'Confirmed' ? 'var(--conf-bd)' : e.status === 'Completed' ? 'var(--comp-bd)' : '#C8102E';
   const pillClass = e.status === 'Confirmed' ? 'confirmed' : e.status === 'Completed' ? 'completed' : 'scheduled';
-  const time = e.timeRaw ? new Date(e.timeRaw).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : '';
+  const time = e.timeRaw ? new Date(e.timeRaw).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}) : '';
   const loc = e.location || '';
   return `<div class="mob-event-card" onclick="openDetailModal('${e.id}')">
     <div class="mob-event-title">${e.title}</div>
