@@ -1178,7 +1178,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
         <input autocomplete="off" type="date" class="form-input" id="f-date">
       </div>
       <div class="form-group">
-        <label class="form-label">Start time</label>
+        <label class="form-label">Start time <span style="font-weight:400;opacity:.7">(blank = TBD)</span></label>
         <input autocomplete="off" type="time" class="form-input" id="f-time">
       </div>
     </div>
@@ -1224,7 +1224,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
     </div>
 
     <div class="form-group">
-      <label class="form-label">Location / venue name</label>
+      <label class="form-label">Location / venue name <span style="font-weight:400;opacity:.7">(blank = TBD)</span></label>
       <input autocomplete="off" type="text" class="form-input" id="f-location" placeholder="e.g. Elite Tennis and Wellness">
     </div>
 
@@ -1250,7 +1250,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
     </div>
 
     <div class="form-group">
-      <label class="form-label">Scheduled by</label>
+      <label class="form-label">Scheduled by <span class="required">*</span></label>
       <input autocomplete="off" type="text" class="form-input" id="f-schedby" placeholder="Coordinator name">
     </div>
 
@@ -2319,7 +2319,8 @@ function eventToSpFields(formData) {
   // Combine venue name + street address into the single Address SP field
   // Format: "Venue Name | Street Address" — split on read
   const locationParts = [formData.location, formData.address].filter(Boolean);
-  const combinedAddress = locationParts.join(' | ');
+  // Details often come in later: a blank location saves as TBD, and the CE team fills it in when known
+  const combinedAddress = locationParts.join(' | ') || 'TBD';
 
   const fields = {
     Title:                   formData.title,
@@ -2483,6 +2484,13 @@ function ctHM(raw) {
   const s = new Date(raw).toLocaleTimeString('en-GB', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hour12: false });
   const [h, m] = s.split(':').map(Number);
   return { h: h % 24, m };
+}
+// A time of midnight Central means "not set yet": show it as Time TBD
+function isTimeTBD(raw) { if (!raw) return true; const t = ctHM(raw); return t.h === 0 && t.m === 0; }
+function ctTime(raw, tbdLabel = 'Time TBD') {
+  if (!raw) return '';
+  if (isTimeTBD(raw)) return tbdLabel;
+  return new Date(raw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'});
 }
 function localYmd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function spDateOnly(v) {
@@ -3419,9 +3427,7 @@ function renderWeek() {
     hours.forEach(h => {
       html += `<div class="week-slot">`;
       (buckets[di][h] || []).forEach(ev => {
-        const t = ev.timeRaw
-          ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'})
-          : '';
+        const t = ctTime(ev.timeRaw);
         const prov = ev.provider || (ev.providers ? ev.providers.split(';')[0].trim() : '');
         html += `<div class="week-ev s-${ev.status}" onclick="openDetailModal('${ev.id}')" title="${ev.title}${t ? ' · ' + t : ''}${prov ? ' · ' + prov : ''}">
           <div class="week-ev-time">${t}</div>
@@ -3555,7 +3561,7 @@ function renderCalendar() {
         dayEvs.slice(0, MAX_VISIBLE).forEach(ev => {
           const chip = document.createElement('div');
           chip.className = `ev-chip s-${ev.status}`;
-          const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'}) : '';
+          const t = ctTime(ev.timeRaw, '');
           chip.textContent = (t ? t + ' ' : '') + ev.title;
           chip.title = ev.title;
           chip.onclick = () => openDetailModal(ev.id);
@@ -3587,7 +3593,7 @@ function renderList() {
   }
   lv.innerHTML = '<div class="list-view">' + evs.map(ev => {
     const d = new Date(ev.date + 'T12:00:00');
-    const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'}) : '';
+    const t = ctTime(ev.timeRaw);
     const provList = [ev.provider, ev.providers].filter(Boolean).join('; ');
     return `<div class="list-item" onclick="openDetailModal('${ev.id}')">
       <div class="list-date">
@@ -3638,7 +3644,7 @@ async function openDetailModal(id) {
   document.getElementById('dm-title').textContent = ev.title;
 
   const d = new Date(ev.date + 'T12:00:00');
-  const t = ev.timeRaw ? new Date(ev.timeRaw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'}) : '';
+  const t = ctTime(ev.timeRaw);
   const statusIcon = {Scheduled:'ti-clock',Confirmed:'ti-circle-check',Completed:'ti-check',Cancelled:'ti-ban'}[ev.status] || 'ti-clock';
   const isWeekend  = d.getDay() === 0 || d.getDay() === 6;
   const catColor   = ev.category === 'Physician Meeting'
@@ -3838,7 +3844,7 @@ function openEditFromDetail() {
 
   document.getElementById('f-title').value    = ev.title;
   document.getElementById('f-date').value     = ev.date;
-  document.getElementById('f-location').value = ev.location || '';
+  document.getElementById('f-location').value = ev.location === 'TBD' ? '' : (ev.location || '');
   document.getElementById('f-address').value  = ev.address || '';
   document.getElementById('f-doclink').value  = ev.documentLink || '';
   // Set date and team-event state on the pickers before populating
@@ -3864,9 +3870,11 @@ function openEditFromDetail() {
   document.getElementById('f-weekcoord').checked = isYes(ev.weekCoord);
   document.getElementById('f-teamEvent').checked  = ev.teamEvent === 'yes';
 
-  if (ev.timeRaw) {
+  if (ev.timeRaw && !isTimeTBD(ev.timeRaw)) {
     const t = ctHM(ev.timeRaw);
     document.getElementById('f-time').value = `${String(t.h).padStart(2,'0')}:${String(t.m).padStart(2,'0')}`;
+  } else {
+    document.getElementById('f-time').value = '';   // time not set yet (TBD)
   }
 
   openModal('formModal');
@@ -3904,6 +3912,7 @@ function clearForm() {
     document.getElementById(id).value = '';
   });
   document.getElementById('f-status').value = 'Scheduled';
+  document.getElementById('f-schedby').value = currentUser.name || '';   // new events: the person creating it
   document.getElementById('f-category').value = 'Community Event';
   ['f-followup','f-photo','f-weekcoord','f-teamEvent'].forEach(id => {
     document.getElementById(id).checked = false;
@@ -3921,6 +3930,11 @@ async function saveEvent() {
   const date  = document.getElementById('f-date').value;
   if (!title) { showToast('Event name is required', 'error'); return; }
   if (!date)  { showToast('Date is required', 'error'); return; }
+  // Required in SharePoint: a blank one stops every flow from running for this event
+  if (!document.getElementById('f-schedby').value.trim()) {
+    document.getElementById('f-schedby').value = currentUser.name || '';
+    if (!document.getElementById('f-schedby').value.trim()) { showToast('Scheduled by is required', 'error'); return; }
+  }
 
   const saveBtn = document.getElementById('fm-save-btn');
   saveBtn.disabled = true;
@@ -4323,7 +4337,7 @@ function mobRenderAgenda() {
 function mobEventCard(e) {
   const dotColor = e.status === 'Confirmed' ? 'var(--conf-bd)' : e.status === 'Completed' ? 'var(--comp-bd)' : '#C8102E';
   const pillClass = e.status === 'Confirmed' ? 'confirmed' : e.status === 'Completed' ? 'completed' : 'scheduled';
-  const time = e.timeRaw ? new Date(e.timeRaw).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}) : '';
+  const time = ctTime(e.timeRaw);
   const loc = e.location || '';
   return `<div class="mob-event-card" onclick="openDetailModal('${e.id}')">
     <div class="mob-event-title">${e.title}</div>
