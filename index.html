@@ -1976,6 +1976,7 @@ let curYear  = new Date().getFullYear();
 let curView  = 'month';
 let curTab   = 'all';
 let editingEventId = null;
+let endTimeAsked = false;   // the optional "Add an end time?" nudge shows once per form
 let detailEventId  = null;
 
 // Week view state — Monday of current week
@@ -3837,6 +3838,7 @@ function openNewEventModal() {
 function openEditFromDetail() {
   const ev = events.find(e => e.id === detailEventId);
   if (!ev) return;
+  endTimeAsked = false;
   closeModal('detailModal');
   editingEventId = ev.id;
   document.getElementById('fm-title').textContent = 'Edit event';
@@ -3908,6 +3910,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function clearForm() {
+  endTimeAsked = false;
   ['f-title','f-date','f-time','f-endtime','f-location','f-address','f-doclink','f-schedby','f-notes','f-coordcontact','f-arrivaltime','f-duration'].forEach(id => {
     document.getElementById(id).value = '';
   });
@@ -3934,6 +3937,14 @@ async function saveEvent() {
   if (!document.getElementById('f-schedby').value.trim()) {
     document.getElementById('f-schedby').value = currentUser.name || '';
     if (!document.getElementById('f-schedby').value.trim()) { showToast('Scheduled by is required', 'error'); return; }
+  }
+  // Optional: a start time without an end time keeps the Teams entry all-day, so ask once
+  if (document.getElementById('f-time').value && !document.getElementById('f-endtime').value && !endTimeAsked) {
+    endTimeAsked = true;
+    const et = document.getElementById('f-endtime');
+    et.focus();
+    showToast('Add an end time? If it isn’t known yet, click Save again.');
+    return;
   }
 
   const saveBtn = document.getElementById('fm-save-btn');
