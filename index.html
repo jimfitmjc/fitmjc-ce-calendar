@@ -136,6 +136,13 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   transition: all .1s;
 }
 .filter-tab:hover { border-color: var(--brand); color: var(--brand); }
+.mkt-filter { display: flex; align-items: center; gap: 6px; margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--border); flex-wrap: wrap; }
+.mkt-label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .04em; }
+.mkt-chip { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: var(--surface); color: var(--text2); }
+.mkt-chip:hover { border-color: var(--brand); color: var(--brand); }
+.mkt-chip.active { background: var(--brand-light); border-color: var(--brand-mid); color: var(--brand-dark); font-weight: 600; }
+.mkt-all { border-style: dashed; }
+.mkt-other { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); margin: -4px 0 12px; cursor: pointer; }
 .filter-tab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
 .filter-tab.f-scheduled.active { background: var(--sched-bd); border-color: var(--sched-bd); }
 .filter-tab.f-confirmed.active { background: var(--conf-bd); border-color: var(--conf-bd); }
@@ -957,6 +964,13 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
           <i class="ti ti-calendar-event" aria-hidden="true"></i> All events
         </button>
       </div>
+      <div id="mobMarketSection" style="display:none">
+        <div class="mob-drawer-divider"></div>
+        <div class="mob-drawer-section">
+          <div class="mob-drawer-section-title">Markets (all events)</div>
+          <div id="mobMarketItems"></div>
+        </div>
+      </div>
       <div class="mob-drawer-divider"></div>
       <div class="mob-drawer-section">
         <div class="mob-drawer-section-title">Actions</div>
@@ -1040,6 +1054,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
       <button class="filter-tab f-confirmed" onclick="setTab(this,'Confirmed')">Confirmed</button>
       <button class="filter-tab f-completed" onclick="setTab(this,'Completed')">Completed</button>
       <button class="filter-tab f-myevents" id="myEventsTab" onclick="setTab(this,'myevents')" style="display:none">My events</button>
+      <div class="mkt-filter" id="marketFilter" style="display:none" role="group" aria-label="Markets"></div>
       <div class="filter-spacer"></div>
       <div class="legend">
         <div class="leg"><div class="leg-dot" style="background:#CBD5E1"></div> Provider pool</div>
@@ -1213,7 +1228,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
         <label class="form-label">Event category <span class="required">*</span></label>
         <select class="form-select" id="f-category">
           <option value="Community Event">Community Event</option>
-          <option value="Physician Meeting">Physician Meeting</option>
+          <option value="Physician Meeting">Physician Event</option>
         </select>
       </div>
       <div class="form-group">
@@ -1221,6 +1236,13 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
         <input autocomplete="off" type="text" class="form-input" id="f-coordcontact" placeholder="Name · phone · email">
         <div class="form-hint">Shown in all automated emails to providers</div>
       </div>
+    </div>
+
+    <div class="form-group" id="f-partner-group" style="display:none">
+      <label class="form-label" for="f-partner">Community partner / clinic <span class="required">*</span></label>
+      <input autocomplete="off" type="text" class="form-input" id="f-partner" list="partnerOptions" placeholder="Start typing a business or clinic name">
+      <datalist id="partnerOptions"></datalist>
+      <div class="form-hint">Pick from the list, or type a new name to add it to CE Partners. Physician events: use the clinic name.</div>
     </div>
 
     <div class="form-group">
@@ -1232,6 +1254,16 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
       <label class="form-label">Address</label>
       <input autocomplete="off" type="text" class="form-input" id="f-address" placeholder="Street address, City, State">
     </div>
+
+    <div class="form-group" id="f-market-group" style="display:none">
+      <label class="form-label" for="f-market">Market <span class="required">*</span></label>
+      <select class="form-select" id="f-market"></select>
+      <div class="form-hint" id="f-market-hint">Filled in from the address's state. Change it if needed.</div>
+    </div>
+
+    <label class="mkt-other" id="f-othermkt-wrap" style="display:none">
+      <input type="checkbox" id="f-othermkt" style="width:15px;height:15px;accent-color:var(--brand)"> Show providers from other markets
+    </label>
 
     <div class="form-group">
       <label class="form-label">Primary provider</label>
@@ -1358,6 +1390,8 @@ const CE_CONFIRMATIONS_LIST_ID = '429d21b9-9561-4343-8d03-c7c47ee4adac';
 const CE_PROVIDERS_LIST_ID    = '0f9d79ab-02d2-4458-8b03-4fd4c8136537';
 const CE_PROVIDER_AVAILABILITY_LIST_ID = '1601c7be-b8da-4aea-88a9-6c4ebd27435e';
 const CE_EQUIPMENT_LIST_ID    = '56c52800-6963-4ec2-b301-4c737c54a387';
+const CE_MARKETS_LIST_ID      = '715b543e-9502-4f78-b7b2-f53f450bef8d';
+const CE_PARTNERS_LIST_ID     = '1b355aa3-15bd-4610-87cb-29be8bb8a620';
 const GRAPH_BASE              = 'https://graph.microsoft.com/v1.0';
 const REDIRECT_URI            = window.location.origin + window.location.pathname.replace(/\/$/, '');
 
@@ -1461,7 +1495,8 @@ let liveDataStale = false;
 // ── LIVE ROSTER + AVAILABILITY ──────────────────────────────
 async function fetchProviderRoster() {
   const token = await getToken();
-  const url = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PROVIDERS_LIST_ID}/items?expand=fields($select=Title,CE_Email,CE_ClinicDirectorEmail,CE_ClinicLocation,CE_ParticipationLevel,CE_Active,CE_HireDate,CE_MarketYears,CE_HolidayPreferences,CE_SurveyType,CE_SurveySubmittedDate,CE_SurveyPeriodYear,CE_LeaveStart,CE_LeaveReturn,CE_PriorLeaveDays)&$top=999`;
+  // All fields (as for CE Events): lookup columns (CE_HomeMarket, CE_OtherMarkets) come back with their ids
+  const url = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PROVIDERS_LIST_ID}/items?expand=fields($select=*)&$top=999`;
   const data = await graphFetch(url, token);
   return (data.value || [])
     .filter(item => !!item.fields.CE_Active) // CE_Active = Yes is the inclusion criterion
@@ -1482,6 +1517,8 @@ async function fetchProviderRoster() {
         leaveStart: spDateOnly(f.CE_LeaveStart),      // first day of leave
         leaveReturn: spDateOnly(f.CE_LeaveReturn),    // first day back (blank = still on leave)
         priorLeaveDays: Number(f.CE_PriorLeaveDays) || 0,  // days from earlier, finished leaves
+        homeMarket: marketLookupId(f, 'CE_HomeMarket'),        // '' = default market (KC Metro)
+        otherMarkets: marketLookupIds(f, 'CE_OtherMarkets'),   // markets they help in
       };
     })
     .filter(p => p.name && p.email);
@@ -1512,6 +1549,11 @@ async function fetchProviderAvailability() {
 // hardcoded PROVIDER_ROSTER fallback and an empty BLACKOUT_SET in place
 // rather than blocking app load.
 async function loadRosterAndAvailability() {
+  // Markets first: roster, rotation and events read market names through MARKETS
+  try { MARKETS = await fetchMarkets(); }
+  catch (e) { console.warn('CE Markets not loaded — market features off:', e); MARKETS = []; }
+  try { PARTNERS = await fetchPartners(); partnersLoaded = true; }
+  catch (e) { console.warn('CE Partners not loaded — partner field off:', e); PARTNERS = []; partnersLoaded = false; }
   try {
     const [roster, blackouts] = await Promise.all([
       fetchProviderRoster(),
@@ -1530,15 +1572,204 @@ async function loadRosterAndAvailability() {
   }
   // Rebuild the pickers now that PROVIDER_ROSTER reflects live data.
   initPersonPickers();
+  setupMarketsUI();
 }
 
 // emails: tried in order when saving the CE Team Member field, so a SharePoint
 // display name that differs from the name here still resolves.
 const CE_TEAM_MEMBERS = [
-  { name: 'Krista Schoutko', role: 'CE Director',    emails: ['krista@fitmjc.com', 'krista.schoutko@fitmjc.com'] },
-  { name: 'Winnie Wilson',   role: 'CE Coordinator', emails: ['winnie.wilson@fitmjc.com', 'winnie@fitmjc.com'] },
-  { name: 'Peyton Brown',    role: 'CE Coordinator', emails: ['peyton@fitmjc.com', 'peyton.brown@fitmjc.com'] },
+  { name: 'Krista Schoutko', role: 'CE Director',    emails: ['krista@fitmjc.com', 'krista.schoutko@fitmjc.com'], market: 'KC Metro' },
+  { name: 'Winnie Wilson',   role: 'CE Coordinator', emails: ['winnie.wilson@fitmjc.com', 'winnie@fitmjc.com'], market: 'KC Metro' },
+  { name: 'Peyton Brown',    role: 'CE Coordinator', emails: ['peyton@fitmjc.com', 'peyton.brown@fitmjc.com'], market: 'KC Metro' },
 ];
+// Anyone not in the CE team or the provider roster (e.g. Jim) gets the default market.
+
+// ── MARKETS (approved 12/15/26 — project doc ce-markets-and-partners-design) ──
+// CE Markets list: Title, CE_States ("KS, MO"), CE_Active. A blank market on an
+// event, a provider's home market or a rotation week means the default, KC Metro,
+// so nothing has to be backfilled. If the list can't be read, market features stay off.
+let MARKETS = [];                 // [{id, name, states:[], active}]
+let MARKET_FILTER = new Set();    // market ids shown in the calendar (not My events)
+const DEFAULT_MARKET_NAME = 'KC Metro';
+const MARKET_FILTER_KEY = 'ceMarketFilter';
+const STATE_NAMES = { KS:'KANSAS', MO:'MISSOURI', IA:'IOWA', MI:'MICHIGAN', NE:'NEBRASKA', IL:'ILLINOIS', OK:'OKLAHOMA', MN:'MINNESOTA', WI:'WISCONSIN', IN:'INDIANA', OH:'OHIO', CO:'COLORADO', TX:'TEXAS' };
+function marketsOn() { return MARKETS.length > 0; }
+function defaultMarketId() {
+  const m = MARKETS.find(x => x.name.toLowerCase() === DEFAULT_MARKET_NAME.toLowerCase()) || MARKETS[0];
+  return m ? m.id : '';
+}
+function marketName(id) { const m = MARKETS.find(x => x.id === String(id)); return m ? m.name : ''; }
+function marketIdByName(name) { const n = String(name || '').trim().toLowerCase(); const m = n && MARKETS.find(x => x.name.toLowerCase() === n); return m ? m.id : ''; }
+// Lookup column → market id. Graph returns <Field>LookupId, {LookupId, LookupValue}, or the name.
+function marketLookupId(f, field) {
+  const v = f[field + 'LookupId'];
+  if (v !== undefined && v !== null && v !== '') return String(v);
+  const raw = f[field];
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw.LookupId != null ? String(raw.LookupId) : marketIdByName(raw.LookupValue);
+  return typeof raw === 'string' ? marketIdByName(raw) : '';
+}
+function marketLookupIds(f, field) {
+  let raw = f[field];
+  if (raw === undefined || raw === null || raw === '') raw = f[field + 'LookupId'];
+  if (raw === undefined || raw === null || raw === '') return [];
+  return (Array.isArray(raw) ? raw : [raw]).map(x => {
+    if (x && typeof x === 'object') return x.LookupId != null ? String(x.LookupId) : marketIdByName(x.LookupValue);
+    return /^\d+$/.test(String(x)) ? String(x) : marketIdByName(x);
+  }).filter(Boolean);
+}
+async function fetchMarkets() {
+  const token = await getToken();
+  const items = await graphGetAll(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_MARKETS_LIST_ID}/items?expand=fields($select=Title,CE_States,CE_Active)&$top=999`, token);
+  return items.map(it => ({
+    id: String(it.id),
+    name: String(it.fields?.Title || '').trim(),
+    states: String(it.fields?.CE_States || '').toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2),
+    active: it.fields?.CE_Active !== false,
+  })).filter(m => m.name)
+    .sort((a, b) => (a.name === DEFAULT_MARKET_NAME ? -1 : b.name === DEFAULT_MARKET_NAME ? 1 : a.name.localeCompare(b.name)));
+}
+// Market from the state in an address ("…, Des Moines, IA 50309" → Des Moines). '' if no match.
+// The state written last in the address wins.
+function marketFromAddress(addr) {
+  const a = ' ' + String(addr || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ';
+  let best = '', bestPos = -1;
+  MARKETS.filter(m => m.active).forEach(m => m.states.forEach(st => {
+    [st, STATE_NAMES[st]].filter(Boolean).forEach(tok => {
+      const pos = a.lastIndexOf(' ' + tok + ' ');
+      if (pos > bestPos) { bestPos = pos; best = m.id; }
+    });
+  }));
+  return best;
+}
+function providerMarkets(p) { return p ? [p.homeMarket || defaultMarketId(), ...(p.otherMarkets || [])].filter(Boolean) : []; }
+function inMarket(p, marketId) { return !marketsOn() || !marketId || providerMarkets(p).includes(String(marketId)); }
+function homeMarketOf(p) { return (p && p.homeMarket) || defaultMarketId(); }
+function eventMarketId(ev) { return (ev && ev.marketId) || defaultMarketId(); }
+function userHomeMarketId() {
+  const email = (currentUser.email || '').toLowerCase();
+  const p = PROVIDER_ROSTER.find(x => x.email === email);
+  if (p && p.homeMarket) return p.homeMarket;
+  const m = CE_TEAM_MEMBERS.find(x => (x.emails || []).includes(email));
+  return (m && marketIdByName(m.market)) || defaultMarketId();
+}
+
+// Calendar market filter: opens on the user's own market; remembered per person on this device.
+function initMarketFilter() {
+  MARKET_FILTER = new Set();
+  if (marketsOn()) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(MARKET_FILTER_KEY) || 'null'); } catch (e) { saved = null; }
+    const valid = Array.isArray(saved) ? saved.filter(id => MARKETS.some(m => m.id === id)) : [];
+    (valid.length ? valid : [userHomeMarketId()]).forEach(id => MARKET_FILTER.add(id));
+  }
+  renderMarketFilter();
+}
+function eventInMarketFilter(ev) { return !marketsOn() || !MARKET_FILTER.size || MARKET_FILTER.has(eventMarketId(ev)); }
+function toggleMarketFilter(id) {
+  if (id === 'all') MARKET_FILTER = new Set(MARKETS.filter(m => m.active).map(m => m.id));
+  else if (MARKET_FILTER.has(id)) { if (MARKET_FILTER.size > 1) MARKET_FILTER.delete(id); }
+  else MARKET_FILTER.add(id);
+  try { localStorage.setItem(MARKET_FILTER_KEY, JSON.stringify([...MARKET_FILTER])); } catch (e) { /* not remembered */ }
+  renderMarketFilter();
+  render();
+  if (isMobile()) { if (mobView === 'month') mobRenderStrip(); else mobRenderAgenda(); }
+}
+function renderMarketFilter() {
+  const list = MARKETS.filter(m => m.active || MARKET_FILTER.has(m.id));
+  const show = list.length > 1;
+  const desk = document.getElementById('marketFilter');
+  const mob = document.getElementById('mobMarketSection');
+  if (desk) desk.style.display = show ? '' : 'none';
+  if (mob) mob.style.display = show ? '' : 'none';
+  if (!show) return;
+  const all = list.every(m => MARKET_FILTER.has(m.id));
+  desk.innerHTML = `<span class="mkt-label">Markets</span>` +
+    list.map(m => `<button type="button" class="mkt-chip${MARKET_FILTER.has(m.id) ? ' active' : ''}" aria-pressed="${MARKET_FILTER.has(m.id)}" onclick="toggleMarketFilter('${m.id}')">${escHtml(m.name)}</button>`).join('') +
+    (all ? '' : `<button type="button" class="mkt-chip mkt-all" onclick="toggleMarketFilter('all')">All</button>`);
+  document.getElementById('mobMarketItems').innerHTML = list.map(m =>
+    `<button class="mob-drawer-item${MARKET_FILTER.has(m.id) ? ' active' : ''}" onclick="toggleMarketFilter('${m.id}')"><i class="ti ti-map-pin" aria-hidden="true"></i> ${escHtml(m.name)}</button>`).join('');
+}
+
+// ── COMMUNITY PARTNERS (12/15/26 design) ──
+// CE Partners list: Title, CE_PartnerType (Community partner / Clinic / Internal), CE_Market, CE_Active.
+// Every event gets one (the app requires it); any CE team member can add a new one from the event form.
+let PARTNERS = [];                // [{id, name, type, marketId, active}]
+let partnersLoaded = false;
+function partnersOn() { return partnersLoaded; }
+const normName = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+async function fetchPartners() {
+  const token = await getToken();
+  const items = await graphGetAll(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PARTNERS_LIST_ID}/items?expand=fields($select=*)&$top=999`, token);
+  return items.map(it => {
+    const f = it.fields || {};
+    return {
+      id: String(it.id),
+      name: String(f.Title || '').trim(),
+      type: f.CE_PartnerType?.Value || f.CE_PartnerType || '',
+      marketId: marketLookupId(f, 'CE_Market'),
+      active: f.CE_Active !== false,
+    };
+  }).filter(x => x.name);
+}
+function partnerById(id) { return PARTNERS.find(x => x.id === String(id)); }
+function partnerByName(name) { const n = normName(name); return n ? PARTNERS.find(x => normName(x.name) === n) : null; }
+function partnerName(id) { const x = partnerById(id); return x ? x.name : ''; }
+// Dropdown suggestions: this event's market first, then the rest, A–Z
+function populatePartnerList() {
+  if (!partnersOn()) return;
+  const mkt = formMarketId();
+  const list = PARTNERS.filter(x => x.active).sort((a, b) =>
+    ((b.marketId || defaultMarketId()) === mkt) - ((a.marketId || defaultMarketId()) === mkt) || a.name.localeCompare(b.name));
+  document.getElementById('partnerOptions').innerHTML = list.map(x =>
+    `<option value="${escHtml(x.name)}">${escHtml([x.type, marketsOn() ? marketName(x.marketId || defaultMarketId()) : ''].filter(Boolean).join(' · '))}</option>`).join('');
+}
+async function createPartner(name, type, marketId) {
+  const token = await getToken();
+  const fields = { Title: name.trim().replace(/\s+/g, ' '), CE_PartnerType: type, CE_Active: true };
+  if (marketsOn() && marketId) fields.CE_MarketLookupId = Number(marketId);
+  const res = await fetch(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PARTNERS_LIST_ID}/items`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  });
+  if (!res.ok) throw new Error(`Add partner failed: ${res.status} ${await res.text()}`);
+  const item = await res.json();
+  const x = { id: String(item.id), name: fields.Title, type, marketId: marketId || '', active: true };
+  PARTNERS.push(x);
+  return x;
+}
+
+// Event form market: filled from the address unless picked by hand
+let marketTouched = false;
+function populateMarketSelect(extraId) {
+  const sel = document.getElementById('f-market');
+  sel.innerHTML = MARKETS.filter(m => m.active || m.id === extraId).map(m => `<option value="${m.id}">${escHtml(m.name)}</option>`).join('');
+}
+function formMarketId() { return marketsOn() ? (document.getElementById('f-market').value || defaultMarketId()) : ''; }
+function setFormMarket(id) {
+  if (!marketsOn()) return;
+  const v = String(id || defaultMarketId());
+  populateMarketSelect(v);
+  document.getElementById('f-market').value = v;
+  document.getElementById('f-market-hint').textContent = "Filled in from the address's state. Change it if needed.";
+  applyFormMarket();
+}
+function applyFormMarket() {
+  const id = formMarketId();
+  const other = document.getElementById('f-othermkt').checked;
+  if (providerPicker) providerPicker.setMarket(id, other);
+  if (providersPicker) providersPicker.setMarket(id, other);
+  populatePartnerList();
+}
+function setupMarketsUI() {
+  const on = marketsOn();
+  document.getElementById('f-market-group').style.display = on ? '' : 'none';
+  document.getElementById('f-othermkt-wrap').style.display = on ? '' : 'none';
+  if (on) populateMarketSelect('');
+  document.getElementById('f-partner-group').style.display = partnersOn() ? '' : 'none';
+  populatePartnerList();
+  initMarketFilter();
+}
 
 // ── PERSON PICKER (typeahead, single or multi select) ──────
 // Renders selected people as removable chips + a text input that narrows
@@ -1575,8 +1806,14 @@ class PersonPicker {
     this.teamEvent = false;          // set via setTeamEvent() from the Team event checkbox
     this.confirmAdd = opts.confirmAdd || null; // returns false to cancel an add
     this.showAll = !!opts.showAll;
+    this.marketId = '';              // set via setMarket(); '' = no market filter
+    this.showOther = false;
     this._build();
   }
+
+  // Providers outside the event's market are hidden unless "Show providers from other markets" is on.
+  setMarket(marketId, showOther) { this.marketId = marketId || ''; this.showOther = !!showOther; }
+  _inMarket(p) { return !this.marketId || this.showOther || !p.markets || p.markets.includes(this.marketId); }
 
   // "Team Events Only" providers are only selectable when the current
   // event is flagged as a team event; "Inactive" never is. Entries with
@@ -1584,6 +1821,7 @@ class PersonPicker {
   _visiblePeople() {
     return this.people.filter(p => {
       if (p.participationLevel === 'Inactive') return false;
+      if (!this._inMarket(p)) return false;
       // Pickers that check assignments show everyone; the heads-up handles it
       if (this.showAll) return true;
       if (p.participationLevel === 'Team Events Only') return this.teamEvent;
@@ -1731,8 +1969,17 @@ class ProviderAssignPanel {
     this.dateStr = '';
     this.rosterOpen = false;
     this.teamEvent = false;    // set via setTeamEvent() from the Team event checkbox
+    this.marketId = '';        // set via setMarket() from the Market field
+    this.showOther = false;
     this._build();
   }
+
+  setMarket(marketId, showOther) {
+    this.marketId = marketId || ''; this.showOther = !!showOther;
+    this.searchPicker.setMarket(this.marketId, this.showOther);
+    this._render();
+  }
+  _outOfMarket(p) { return !!(this.marketId && p && p.markets && !p.markets.includes(this.marketId)); }
 
   // Same visibility rule as PersonPicker._visiblePeople(): "Team Events
   // Only" providers show only when this event is a team event; "Inactive"
@@ -1857,8 +2104,10 @@ class ProviderAssignPanel {
       <button type="button" class="assign-chip assign-chip-add${warn ? ' assign-chip-warn' : ''}" data-name="${esc(name)}" data-action="add"${warn ? ` title="${esc(warn)}"` : ''}>
         ${name}${meta ? ` <span class="assign-chip-meta">${meta}</span>` : ''} <i class="ti ti-plus"></i>
       </button>`;
-    const active = this.people.filter(p => p.participationLevel !== 'Inactive');
+    // Only the event's market's providers, unless "Show providers from other markets" is on
+    const active = this.people.filter(p => p.participationLevel !== 'Inactive' && (this.showOther || !this._outOfMarket(p)));
     const rp = n => rosterByName(n);
+    const otherMkt = n => { const pp = this.people.find(x => x.name === n); return this._outOfMarket(pp) ? (marketName(pp.markets[0]) || 'other market') : ''; };
     const out = n => { const p = rp(n); return !!(p && dateStr && isBlackedOut(p.email, dateStr)); };
 
     const pool = dateStr ? getWeekendPool(dateStr) : [];
@@ -1904,11 +2153,11 @@ class ProviderAssignPanel {
     const restTagged = rest.map(n => {
       const r = rp(n);
       const warn = dateStr ? assignmentWarning(n, dateStr, team) : '';
-      const tag = out(n) ? 'blacked out' : (!team && r && dateStr && tierOn(r, dateStr).kind === 'team') ? 'team only' : '';
+      const tag = out(n) ? 'blacked out' : otherMkt(n) ? otherMkt(n) : (!team && r && dateStr && tierOn(r, dateStr).kind === 'team') ? 'team only' : '';
       return { n, warn, tag };
     }).sort((a, b) => (!!a.tag - !!b.tag) || a.n.localeCompare(b.n));
     this.rosterTitleEl.textContent = team ? 'Everyone else' : (rotSaved ? 'Off rotation this week' : 'Full staff roster');
-    this.rosterNoteEl.textContent = 'Anyone marked off rotation, team only or blacked out shows a heads-up before adding';
+    this.rosterNoteEl.textContent = 'Anyone marked off rotation, team only, blacked out or from another market shows a heads-up before adding';
     this.rosterCountEl.textContent = `(${rest.length})`;
     this.rosterChipsEl.innerHTML = restTagged.length
       ? restTagged.map(x => chip(x.n, x.tag, x.warn)).join('')
@@ -1934,7 +2183,7 @@ class ProviderAssignPanel {
 
 let providerPicker, providersPicker, ceTeamPicker;
 function initPersonPickers() {
-  const rosterPeople = PROVIDER_ROSTER.map(p => ({ name: p.name, email: (p.email || '').toLowerCase(), loc: p.location, participationLevel: p.participationLevel }));
+  const rosterPeople = PROVIDER_ROSTER.map(p => ({ name: p.name, email: (p.email || '').toLowerCase(), loc: p.location, participationLevel: p.participationLevel, markets: providerMarkets(p) }));
   const ceTeamPeople = CE_TEAM_MEMBERS.map(m => ({ name: m.name, loc: m.role }));
   providerPicker  = new PersonPicker({ containerId: 'picker-provider', people: rosterPeople, multi: false, placeholder: 'Type a provider name…', confirmAdd: confirmAssignment, showAll: true });
   providersPicker = new ProviderAssignPanel({ containerId: 'assign-panel-providers', people: rosterPeople });
@@ -2207,6 +2456,8 @@ function spItemToEvent(item) {
     confDate:  f.CE_ConfirmationSentDate || '',
     teamEvent: f.CE_IsTeamEvent ? 'yes' : '',
     documentLink: f.CE_DocumentLink || '',
+    marketId:  marketLookupId(f, 'CE_Market'),   // '' = default market (KC Metro)
+    partnerId: f.CE_PartnerLookupId != null && f.CE_PartnerLookupId !== '' ? String(f.CE_PartnerLookupId) : (f.CE_Partner && f.CE_Partner.LookupId != null ? String(f.CE_Partner.LookupId) : ''),
   };
 }
 
@@ -2342,6 +2593,8 @@ function eventToSpFields(formData) {
       ? (formData.weekCoordDate || new Date().toISOString())
       : null,
   };
+  if (marketsOn()) fields.CE_MarketLookupId = formData.marketId ? Number(formData.marketId) : null;
+  if (partnersOn()) fields.CE_PartnerLookupId = formData.partnerId ? Number(formData.partnerId) : null;
   if (formData.date) {
     const timeStr = formData.time || '00:00';
     fields.Date = `${formData.date}T${timeStr}:00`;
@@ -2493,6 +2746,8 @@ function ctTime(raw, tbdLabel = 'Time TBD') {
   if (isTimeTBD(raw)) return tbdLabel;
   return new Date(raw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'});
 }
+// Category labels: the stored SharePoint value stays 'Physician Meeting'; the CE team calls it Physician Event (12/14/26)
+function catLabel(c) { return c === 'Physician Meeting' ? 'Physician Event' : (c || 'Community Event'); }
 function localYmd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function spDateOnly(v) {
   if (!v) return '';
@@ -2601,6 +2856,8 @@ function assignmentWarning(name, dateStr, isTeamEvent) {
   if (closed) return `${closed} week is closed for CE events — no one should be scheduled.`;
   if (onLeaveWeek(p, dAdd(mondayOf(dateStr), 5))) return `${p.name} is ${leaveText(p)}.`;
   if (isBlackedOut(p.email, dateStr)) return `${p.name} blacked out this week in their availability survey.`;
+  const mkt = formMarketId();
+  if (mkt && !inMarket(p, mkt)) return `${p.name} is in the ${marketName(homeMarketOf(p))} market, not ${marketName(mkt)}.`;
   if (isTeamEvent) return '';
   const t = tierOn(p, dateStr);
   if (t.kind === 'team') return `${p.name} is on Team events only.`;
@@ -2646,7 +2903,8 @@ async function fetchHolidaySaturdays() {
 }
 async function fetchRotation() {
   const token = await getToken();
-  const items = await graphGetAll(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_ROTATION_LIST_ID}/items?expand=fields($select=CE_WeekStart,CE_ProviderEmail,CE_ProviderName,CE_RotationYear,CE_Source)&$top=999`, token);
+  // All fields: the CE_Market lookup comes back with its id
+  const items = await graphGetAll(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_ROTATION_LIST_ID}/items?expand=fields($select=*)&$top=999`, token);
   return items.map(it => ({
     id: it.id,
     weekStart: spDateOnly(it.fields?.CE_WeekStart),
@@ -2654,6 +2912,7 @@ async function fetchRotation() {
     name: it.fields?.CE_ProviderName || '',
     year: Number(it.fields?.CE_RotationYear) || 0,
     source: it.fields?.CE_Source?.Value || it.fields?.CE_Source || 'Generated',
+    marketId: marketLookupId(it.fields || {}, 'CE_Market'),   // '' = default market
   })).filter(r => r.weekStart && r.email);
 }
 function indexRotation() {
@@ -2692,7 +2951,7 @@ function generateRotation(year, keepRows, fromMon) {
   (keepRows || []).forEach(r => { result.set(rotKey(r.weekStart, r.email), { ...r }); load[r.weekStart] = (load[r.weekStart] || 0) + 1; });
   const lastWeek = {};
   const unplaced = [];
-  const eligible = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' && p.hireDate);
+  const eligible = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' && p.hireDate && rotHome(p));
 
   for (let month = 1; month <= 12; month++) {
     const mw = weeks.filter(w => w.month === month);
@@ -2729,7 +2988,7 @@ function generateRotation(year, keepRows, fromMon) {
         cands.sort((a, b) => score(a) - score(b) || a.mon.localeCompare(b.mon));
         const w = cands[0];
         chosen.push(w.mon); load[w.mon]++;
-        result.set(rotKey(w.mon, p.email), { weekStart: w.mon, email: p.email, name: p.name, year, source: 'Generated' });
+        result.set(rotKey(w.mon, p.email), { weekStart: w.mon, email: p.email, name: p.name, year, source: 'Generated', marketId: ROT.market || '' });
       }
       if (chosen.length) lastWeek[p.email] = chosen.slice().sort().pop();
     });
@@ -2779,19 +3038,23 @@ function rotationFields(r) {
     CE_ProviderName: r.name,
     CE_RotationYear: r.year,
     CE_Source: r.source,
+    ...(marketsOn() ? { CE_MarketLookupId: Number(r.marketId || ROT.market || defaultMarketId()) } : {}),
   };
 }
 
 // ── ROTATION TAB (editors) ────────────────────────────────
-const ROT = { year: null, month: 1, draft: null, saved: null, dirty: false, unplaced: [], busy: false, fresh: new Set(), trimmed: new Map(), trimSummary: null, fillAdded: {} };
+const ROT = { market: null, year: null, month: 1, draft: null, saved: null, dirty: false, unplaced: [], busy: false, fresh: new Set(), trimmed: new Map(), trimSummary: null, fillAdded: {} };
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtShort = s => { const d = dParse(s); return `${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCDate()}`; };
 
+// Rotation is per market (12/15/26): each market's own providers (by HOME market) cover its weekends.
+function rowMarket(r) { return r.marketId || defaultMarketId(); }
+function rotHome(p) { return !marketsOn() || homeMarketOf(p) === ROT.market; }
 function rotDefaultYear() { const t = new Date(); return t.getMonth() >= 8 ? t.getFullYear() + 1 : t.getFullYear(); }
 function rotLoadYear(year) {
   ROT.year = year;
   ROT.saved = new Map();
-  ROTATION_ROWS.filter(r => r.year === year || (!r.year && rotationWeeks(year).some(w => w.mon === r.weekStart)))
+  ROTATION_ROWS.filter(r => (r.year === year || (!r.year && rotationWeeks(year).some(w => w.mon === r.weekStart))) && (!marketsOn() || rowMarket(r) === ROT.market))
     .forEach(r => ROT.saved.set(rotKey(r.weekStart, r.email), { ...r }));
   ROT.draft = new Map([...ROT.saved].map(([k, v]) => [k, { ...v }]));
   ROT.dirty = false;
@@ -2799,7 +3062,14 @@ function rotLoadYear(year) {
   ROT.fresh = new Set();
   ROT.trimmed = new Map();
 }
-function rotEnsureLoaded() { if (ROT.year === null) { rotLoadYear(rotDefaultYear()); ROT.month = 1; } }
+function rotEnsureLoaded() {
+  if (ROT.market === null) ROT.market = marketsOn() ? userHomeMarketId() : '';
+  if (ROT.year === null) { rotLoadYear(rotDefaultYear()); ROT.month = 1; }
+}
+function rotChangeMarket(id) {
+  if (ROT.dirty && !confirm('You have unsaved rotation changes. Switch market and discard them?')) { renderRotation(); return; }
+  ROT.market = String(id); rotLoadYear(ROT.year); ROT.trimSummary = null; ROT.fillAdded = {}; renderRotation();
+}
 
 // This week's Monday (Central/local). Weeks before it are history and never changed by the generator.
 function rotThisWeek() { return mondayOf(localYmd(new Date())); }
@@ -2958,14 +3228,14 @@ function rotChecks() {
   over.sort((a, b) => a.month - b.month || a.name.localeCompare(b.name));
   const today = localYmd(new Date());
   const leaveEvents = [];
-  events.filter(e => e.status !== 'Cancelled' && e.date && e.date >= today).forEach(e => {
+  events.filter(e => e.status !== 'Cancelled' && e.date && e.date >= today && (!marketsOn() || eventMarketId(e) === ROT.market)).forEach(e => {
     const names = [e.provider, ...String(e.providers || '').split(';')].map(x => (x || '').trim()).filter(Boolean);
     names.forEach(n => {
       const p = rosterByName(n);
       if (p && onLeaveWeek(p, dAdd(mondayOf(e.date), 5))) leaveEvents.push({ name: p.name, title: e.title, date: e.date, month: Number(dAdd(mondayOf(e.date), 5).slice(5, 7)) });
     });
   });
-  const onLeave = PROVIDER_ROSTER.filter(p => p.leaveStart && (!p.leaveReturn || p.leaveReturn > today))
+  const onLeave = PROVIDER_ROSTER.filter(p => rotHome(p) && p.leaveStart && (!p.leaveReturn || p.leaveReturn > today))
     .map(p => ({ name: p.name, text: leaveText(p) })).sort((a, b) => a.name.localeCompare(b.name));
   return { clashes, over, leaveEvents, onLeave };
 }
@@ -3008,14 +3278,14 @@ function rotExportCsv() {
   const blob = new Blob([lines.join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `CE_Rotation_${ROT.year}.csv`;
+  a.download = `CE_Rotation_${ROT.year}${marketsOn() ? '_' + marketName(ROT.market).replace(/[^A-Za-z0-9]+/g, '') : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function rotMonthWeeks() { return rotationWeeks(ROT.year).filter(w => w.month === ROT.month); }
 function rotWeekRows(mon) { return [...ROT.draft.values()].filter(r => r.weekStart === mon).sort((a, b) => a.name.localeCompare(b.name)); }
-function rotEventsInWeek(w) { return events.filter(e => e.date >= w.mon && e.date <= w.sun && e.status !== 'Cancelled').length; }
+function rotEventsInWeek(w) { return events.filter(e => e.date >= w.mon && e.date <= w.sun && e.status !== 'Cancelled' && (!marketsOn() || eventMarketId(e) === ROT.market)).length; }
 function rotResponded(p) {
   if (p.surveyType !== 'Annual') return false;
   return String(p.surveyPeriodYear || '').replace(/[^0-9]/g, '') === String(ROT.year) || (p.surveySubmitted && p.surveySubmitted >= `${ROT.year - 1}-09-01`);
@@ -3026,7 +3296,7 @@ function renderRotation() {
   if (!wrap) return;
   rotEnsureLoaded();
   const year = ROT.year;
-  const active = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive');
+  const active = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' && rotHome(p));
   const jan1 = `${year}-01-01`;
   const onRot = new Set([...ROT.draft.values()].map(r => r.email)).size;
   const allowance = active.filter(p => tierOn(p, jan1).kind === 'events');
@@ -3047,6 +3317,7 @@ function renderRotation() {
   });
 
   const yearOpts = [year - 1, year, year + 1].map(y => `<option value="${y}"${y === year ? ' selected' : ''}>${y}</option>`).join('');
+  const marketOpts = MARKETS.filter(m => m.active || m.id === ROT.market).map(m => `<option value="${m.id}"${m.id === ROT.market ? ' selected' : ''}>${escHtml(m.name)}</option>`).join('');
   const weeksHtml = rotMonthWeeks().map(w => {
     const rows = rotWeekRows(w.mon);
     const hol = HOLIDAY_SATS[w.sat];
@@ -3090,7 +3361,8 @@ function renderRotation() {
   <div class="rot-head">
     <div class="rot-head-main">
       <div class="rot-title-row">
-        <h1 class="rot-title">Weekly rotation</h1>
+        <h1 class="rot-title">Weekly rotation${marketsOn() ? ` — ${escHtml(marketName(ROT.market))}` : ''}</h1>
+        ${marketsOn() ? `<select class="rot-year" aria-label="Market" onchange="rotChangeMarket(this.value)">${marketOpts}</select>` : ''}
         <select class="rot-year" aria-label="Rotation year" onchange="rotChangeYear(this.value)">${yearOpts}</select>
         <span class="rot-pill ${status[1]}">${status[0]}</span>
       </div>
@@ -3212,7 +3484,7 @@ function rotRemove(mon, email) {
 function rotOpenAdd(mon) {
   const sat = dAdd(mon, 5);
   const onWeek = new Set(rotWeekRows(mon).map(r => r.email));
-  const people = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' && !onWeek.has(p.email))
+  const people = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' && !onWeek.has(p.email) && inMarket(p, ROT.market))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(p => {
       const t = tierOn(p, mon);
@@ -3237,7 +3509,7 @@ function rotApplyAdd(mon) {
   const p = PROVIDER_ROSTER.find(x => x.email === email);
   if (!p) { rotCloseModal(); return; }
   if (isOut(email, dAdd(mon, 5)) && !confirm(`${p.name} blacked out this week. Add anyway?`)) return;
-  ROT.draft.set(rotKey(mon, email), { weekStart: mon, email, name: p.name, year: ROT.year, source: 'Manual' });
+  ROT.draft.set(rotKey(mon, email), { weekStart: mon, email, name: p.name, year: ROT.year, source: 'Manual', marketId: ROT.market || '' });
   ROT.dirty = true; rotCloseModal(); renderRotation();
 }
 
@@ -3272,7 +3544,7 @@ function updateStats() {
   // Stats always show current month regardless of view
   const month = events.filter(e => {
     const d = new Date(e.date + 'T12:00:00');
-    return d.getMonth() === curMonth && d.getFullYear() === curYear;
+    return d.getMonth() === curMonth && d.getFullYear() === curYear && eventInMarketFilter(e);
   });
   document.getElementById('sTotal').textContent = month.length;
   document.getElementById('sConf').textContent  = month.filter(e => e.status === 'Confirmed').length;
@@ -3289,7 +3561,8 @@ function filteredEvents() {
       const d = new Date(e.date + 'T12:00:00');
       const inTab = curTab === 'all' || e.status === curTab ||
         (curTab === 'myevents' && isMyEvent(e));
-      return d >= curWeekStart && d <= weekEnd && inTab;
+      // My events shows all of mine, whatever the market
+      return d >= curWeekStart && d <= weekEnd && inTab && (curTab === 'myevents' || eventInMarketFilter(e));
     });
   }
   return events.filter(e => {
@@ -3297,7 +3570,7 @@ function filteredEvents() {
     const inMonth = d.getMonth() === curMonth && d.getFullYear() === curYear;
     const matchTab = curTab === 'all' || e.status === curTab ||
       (curTab === 'myevents' && isMyEvent(e));
-    return inMonth && matchTab;
+    return inMonth && matchTab && (curTab === 'myevents' || eventInMarketFilter(e));
   });
 }
 
@@ -3656,7 +3929,9 @@ async function openDetailModal(id) {
     `<span class="badge badge-${ev.status}"><i class="ti ${statusIcon}" style="font-size:10px"></i> ${ev.status}</span>` +
     `<span class="meta-pill"><i class="ti ti-calendar" style="font-size:11px"></i> ${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}</span>` +
     (isWeekend ? `<span class="meta-pill" style="background:var(--brand-light);border-color:var(--brand-mid);color:var(--brand-dark)"><i class="ti ti-sun" style="font-size:11px"></i> Weekend</span>` : '') +
-    `<span class="meta-pill" style="${catColor}"><i class="ti ti-tag" style="font-size:11px"></i> ${ev.category || 'Community Event'}</span>` +
+    `<span class="meta-pill" style="${catColor}"><i class="ti ti-tag" style="font-size:11px"></i> ${catLabel(ev.category)}</span>` +
+    (marketsOn() ? `<span class="meta-pill"><i class="ti ti-map-pin" style="font-size:11px"></i> ${escHtml(marketName(eventMarketId(ev)))}</span>` : '') +
+    (partnersOn() && ev.partnerId ? `<span class="meta-pill"><i class="ti ti-building" style="font-size:11px"></i> ${escHtml(partnerName(ev.partnerId) || 'Partner')}</span>` : '') +
     `<span class="meta-pill"><i class="ti ti-user" style="font-size:11px"></i> By ${ev.schedBy || '—'}</span>`;
 
   // CE Team bar
@@ -3853,6 +4128,10 @@ function openEditFromDetail() {
   // selections, so the weekend-pool/roster sections are correct on the
   // first render.
   updateProviderHint(ev.date);
+  marketTouched = false;
+  document.getElementById('f-othermkt').checked = false;
+  setFormMarket(eventMarketId(ev));
+  document.getElementById('f-partner').value = partnerName(ev.partnerId);
   providerPicker.setTeamEvent(ev.teamEvent === 'yes');
   providersPicker.setTeamEvent(ev.teamEvent === 'yes');
   providerPicker.setValue(ev.provider || '', ev.providerEmail || '');
@@ -3907,6 +4186,21 @@ document.addEventListener('DOMContentLoaded', () => {
     providerPicker.setTeamEvent(e.target.checked);
     providersPicker.setTeamEvent(e.target.checked);
   });
+  document.getElementById('f-address').addEventListener('input', e => {
+    if (marketTouched || !marketsOn()) return;
+    const m = marketFromAddress(e.target.value);
+    if (m && m !== document.getElementById('f-market').value) {
+      document.getElementById('f-market').value = m;
+      document.getElementById('f-market-hint').textContent = `Set to ${marketName(m)} from the address. Change it if needed.`;
+      applyFormMarket();
+    }
+  });
+  document.getElementById('f-market').addEventListener('change', () => {
+    marketTouched = true;
+    document.getElementById('f-market-hint').textContent = 'Picked by hand.';
+    applyFormMarket();
+  });
+  document.getElementById('f-othermkt').addEventListener('change', applyFormMarket);
 });
 
 function clearForm() {
@@ -3926,6 +4220,10 @@ function clearForm() {
   providersPicker.clear();
   ceTeamPicker.clear();
   document.getElementById('f-provider-hint').textContent = '';
+  marketTouched = false;
+  document.getElementById('f-othermkt').checked = false;
+  setFormMarket(userHomeMarketId());   // new events start in the creator's market; the address can change it
+  document.getElementById('f-partner').value = '';
 }
 
 async function saveEvent() {
@@ -3937,6 +4235,22 @@ async function saveEvent() {
   if (!document.getElementById('f-schedby').value.trim()) {
     document.getElementById('f-schedby').value = currentUser.name || '';
     if (!document.getElementById('f-schedby').value.trim()) { showToast('Scheduled by is required', 'error'); return; }
+  }
+  // Community partner: required on every event; a new name is added to CE Partners after a check
+  let partnerId = '';
+  if (partnersOn()) {
+    const pname = document.getElementById('f-partner').value.trim();
+    if (!pname) { showToast('Community partner / clinic is required', 'error'); document.getElementById('f-partner').focus(); return; }
+    let pt = partnerByName(pname);
+    if (!pt) {
+      const type = document.getElementById('f-category').value === 'Physician Meeting' ? 'Clinic' : 'Community partner';
+      const mkt = marketsOn() ? ` in ${marketName(formMarketId())}` : '';
+      if (!confirm(`"${pname}" isn't in the partner list yet.\n\nAdd it as a new ${type}${mkt}? Check the spelling first so the same business isn't listed twice.`)) return;
+      try { pt = await createPartner(pname, type, formMarketId()); populatePartnerList(); }
+      catch (e) { console.error(e); showToast("Couldn't add the partner — check you can edit the CE Partners list", 'error'); return; }
+    }
+    partnerId = pt.id;
+    document.getElementById('f-partner').value = pt.name;
   }
   // Optional: a start time without an end time keeps the Teams entry all-day, so ask once
   if (document.getElementById('f-time').value && !document.getElementById('f-endtime').value && !endTimeAsked) {
@@ -3975,6 +4289,8 @@ async function saveEvent() {
     weekCoord:document.getElementById('f-weekcoord').checked,
     weekCoordDate: editingEventId ? ((events.find(e => e.id === editingEventId) || {}).weekCoordDate || '') : '',
     teamEvent:document.getElementById('f-teamEvent').checked,
+    marketId: formMarketId(),
+    partnerId,
   };
 
   try {
@@ -4196,7 +4512,7 @@ function isMobile() { return window.innerWidth <= 768; }
 function mobGetFilteredEvents() {
   return events.filter(e => {
     if (mobMyEvents) return isMyEvent(e);
-    return true;
+    return eventInMarketFilter(e);
   });
 }
 
