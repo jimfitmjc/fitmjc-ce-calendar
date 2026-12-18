@@ -1392,6 +1392,8 @@ const CE_PROVIDER_AVAILABILITY_LIST_ID = '1601c7be-b8da-4aea-88a9-6c4ebd27435e';
 const CE_EQUIPMENT_LIST_ID    = '56c52800-6963-4ec2-b301-4c737c54a387';
 const CE_MARKETS_LIST_ID      = '715b543e-9502-4f78-b7b2-f53f450bef8d';
 const CE_PARTNERS_LIST_ID     = '1b355aa3-15bd-4610-87cb-29be8bb8a620';
+// CE Partners' market column was created as "CE Markets", so its internal name is CEMarkets (display name CE_Market)
+const PARTNER_MARKET_FIELD    = 'CEMarkets';
 const GRAPH_BASE              = 'https://graph.microsoft.com/v1.0';
 const REDIRECT_URI            = window.location.origin + window.location.pathname.replace(/\/$/, '');
 
@@ -1706,7 +1708,7 @@ async function fetchPartners() {
       id: String(it.id),
       name: String(f.Title || '').trim(),
       type: f.CE_PartnerType?.Value || f.CE_PartnerType || '',
-      marketId: marketLookupId(f, 'CE_Market'),
+      marketId: marketLookupId(f, PARTNER_MARKET_FIELD) || marketLookupIds(f, PARTNER_MARKET_FIELD)[0] || marketLookupId(f, 'CE_Market') || '',
       active: f.CE_Active !== false,
     };
   }).filter(x => x.name);
@@ -1734,7 +1736,7 @@ async function createPartner(name, type, marketId) {
   const base = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PARTNERS_LIST_ID}/items`;
   const title = name.trim().replace(/\s+/g, ' ');
   const extras = { CE_PartnerType: type, CE_Active: true };
-  if (marketsOn() && marketId) extras.CE_MarketLookupId = Number(marketId);
+  if (marketsOn() && marketId) extras[PARTNER_MARKET_FIELD + 'LookupId'] = Number(marketId);
   const post = async (fields) => {
     const res = await fetch(base, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
     const text = await res.text();
@@ -1750,7 +1752,13 @@ async function createPartner(name, type, marketId) {
     const id = JSON.parse(r.text).id;
     for (const [k, v] of Object.entries(extras)) {
       const res = await fetch(`${base}/${id}/fields`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ [k]: v }) });
-      if (!res.ok) { skipped.push(k.replace('LookupId', '')); console.warn(`CE Partners: ${k} not saved:`, res.status, await res.text()); }
+      let ok = res.ok, errText = ok ? '' : await res.text();
+      // CE_Market set up as "allow multiple values" takes a list of ids instead of one
+      if (!ok && k === PARTNER_MARKET_FIELD + 'LookupId') {
+        const res2 = await fetch(`${base}/${id}/fields`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ [k + '@odata.type']: 'Collection(Edm.Int32)', [k]: [v] }) });
+        ok = res2.ok; if (!ok) errText += ' | as list: ' + await res2.text();
+      }
+      if (!ok) { skipped.push(k.replace('LookupId', '')); console.warn(`CE Partners: ${k} not saved:`, errText); }
     }
   }
   const item = JSON.parse(r.text);
@@ -4511,7 +4519,11 @@ function showToast(msg, type) {
   t.textContent = msg;
   t.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  // Errors stay up until clicked (max 30s) so they can be read or photographed
+  t.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show'); };
+  t.style.cursor = type === 'error' ? 'pointer' : '';
+  t.title = type === 'error' ? 'Click to close' : '';
+  toastTimer = setTimeout(() => t.classList.remove('show'), type === 'error' ? 30000 : 3000);
 }
 
 // Close modals on backdrop click
