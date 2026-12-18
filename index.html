@@ -1723,18 +1723,38 @@ function populatePartnerList() {
   document.getElementById('partnerOptions').innerHTML = list.map(x =>
     `<option value="${escHtml(x.name)}">${escHtml([x.type, marketsOn() ? marketName(x.marketId || defaultMarketId()) : ''].filter(Boolean).join(' · '))}</option>`).join('');
 }
+// Graph error body → its message (falls back to the raw text)
+function graphErrText(t) {
+  try { const j = JSON.parse(t); return j?.error?.message || String(t).slice(0, 200); } catch (e) { return String(t || '').slice(0, 200); }
+}
+// Adds a row to CE Partners. If SharePoint rejects one of the optional columns (type, market, active),
+// the partner is still added with its name and the rejected column is reported, so the event can save.
 async function createPartner(name, type, marketId) {
   const token = await getToken();
-  const fields = { Title: name.trim().replace(/\s+/g, ' '), CE_PartnerType: type, CE_Active: true };
-  if (marketsOn() && marketId) fields.CE_MarketLookupId = Number(marketId);
-  const res = await fetch(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PARTNERS_LIST_ID}/items`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields }),
-  });
-  if (!res.ok) throw new Error(`Add partner failed: ${res.status} ${await res.text()}`);
-  const item = await res.json();
-  const x = { id: String(item.id), name: fields.Title, type, marketId: marketId || '', active: true };
+  const base = `${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_PARTNERS_LIST_ID}/items`;
+  const title = name.trim().replace(/\s+/g, ' ');
+  const extras = { CE_PartnerType: type, CE_Active: true };
+  if (marketsOn() && marketId) extras.CE_MarketLookupId = Number(marketId);
+  const post = async (fields) => {
+    const res = await fetch(base, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+    const text = await res.text();
+    return { ok: res.ok, status: res.status, text };
+  };
+  let r = await post({ Title: title, ...extras });
+  const skipped = [];
+  if (!r.ok) {
+    console.warn('CE Partners add (all columns) failed:', r.status, r.text);
+    const first = graphErrText(r.text);
+    r = await post({ Title: title });
+    if (!r.ok) throw new Error(`Add partner failed (${r.status}): ${graphErrText(r.text)} — first try: ${first}`);
+    const id = JSON.parse(r.text).id;
+    for (const [k, v] of Object.entries(extras)) {
+      const res = await fetch(`${base}/${id}/fields`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ [k]: v }) });
+      if (!res.ok) { skipped.push(k.replace('LookupId', '')); console.warn(`CE Partners: ${k} not saved:`, res.status, await res.text()); }
+    }
+  }
+  const item = JSON.parse(r.text);
+  const x = { id: String(item.id), name: title, type, marketId: marketId || '', active: true, skipped };
   PARTNERS.push(x);
   return x;
 }
@@ -4236,22 +4256,6 @@ async function saveEvent() {
     document.getElementById('f-schedby').value = currentUser.name || '';
     if (!document.getElementById('f-schedby').value.trim()) { showToast('Scheduled by is required', 'error'); return; }
   }
-  // Community partner: required on every event; a new name is added to CE Partners after a check
-  let partnerId = '';
-  if (partnersOn()) {
-    const pname = document.getElementById('f-partner').value.trim();
-    if (!pname) { showToast('Community partner / clinic is required', 'error'); document.getElementById('f-partner').focus(); return; }
-    let pt = partnerByName(pname);
-    if (!pt) {
-      const type = document.getElementById('f-category').value === 'Physician Meeting' ? 'Clinic' : 'Community partner';
-      const mkt = marketsOn() ? ` in ${marketName(formMarketId())}` : '';
-      if (!confirm(`"${pname}" isn't in the partner list yet.\n\nAdd it as a new ${type}${mkt}? Check the spelling first so the same business isn't listed twice.`)) return;
-      try { pt = await createPartner(pname, type, formMarketId()); populatePartnerList(); }
-      catch (e) { console.error(e); showToast("Couldn't add the partner — check you can edit the CE Partners list", 'error'); return; }
-    }
-    partnerId = pt.id;
-    document.getElementById('f-partner').value = pt.name;
-  }
   // Optional: a start time without an end time keeps the Teams entry all-day, so ask once
   if (document.getElementById('f-time').value && !document.getElementById('f-endtime').value && !endTimeAsked) {
     endTimeAsked = true;
@@ -4259,6 +4263,28 @@ async function saveEvent() {
     et.focus();
     showToast('Add an end time? If it isn’t known yet, click Save again.');
     return;
+  }
+  // Community partner: required on every event; a new name is added to CE Partners after a check
+  let partnerId = '';
+  if (partnersOn()) {
+    const pname = document.getElementById('f-partner').value.trim();
+    if (!pname) { showToast('Community partner / clinic is required', 'error'); document.getElementById('f-partner').focus(); return; }
+    let pt = partnerByName(pname);
+    if (!pt) {   // maybe added in the list since the app loaded
+      try { PARTNERS = await fetchPartners(); populatePartnerList(); pt = partnerByName(pname); } catch (e) { console.warn('Partner refresh failed', e); }
+    }
+    if (!pt) {
+      const type = document.getElementById('f-category').value === 'Physician Meeting' ? 'Clinic' : 'Community partner';
+      const mkt = marketsOn() ? ` in ${marketName(formMarketId())}` : '';
+      if (!confirm(`"${pname}" isn't in the partner list yet.\n\nAdd it as a new ${type}${mkt}? Check the spelling first so the same business isn't listed twice.`)) return;
+      try {
+        pt = await createPartner(pname, type, formMarketId()); populatePartnerList();
+        if (pt.skipped.length) showToast(`Partner added, but SharePoint didn't take: ${pt.skipped.join(', ')}. Fill those in on the CE Partners list.`, 'error');
+      }
+      catch (e) { console.error(e); showToast(`Couldn't add the partner: ${e.message}`.slice(0, 260), 'error'); return; }
+    }
+    partnerId = pt.id;
+    document.getElementById('f-partner').value = pt.name;
   }
 
   const saveBtn = document.getElementById('fm-save-btn');
@@ -4319,7 +4345,7 @@ async function saveEvent() {
     resolveProviderNames(); // fill in primary provider name/email for My Events
   } catch(e) {
     console.error('Save error', e);
-    showToast(e.userMessage || 'Save failed — check console for details', 'error');
+    showToast(e.userMessage || `Save failed: ${graphErrText(String(e.message || '').replace(/^(Create|Update) failed: /, ''))}`.slice(0, 260), 'error');
   } finally {
     saveBtn.disabled = false;
     saveBtn.innerHTML = '<i class="ti ti-device-floppy" style="font-size:13px"></i> Save event';
