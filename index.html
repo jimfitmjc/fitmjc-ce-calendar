@@ -743,6 +743,70 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .mob-drawer-user-name { font-size: 13px; font-weight: 600; color: var(--text1); }
 .mob-drawer-user-email { font-size: 11px; color: var(--text3); }
 
+/* ── LEADERSHIP DASHBOARD ─────────────────────────────── */
+#dashboardView { padding-bottom: 2rem; }
+.dash-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+.dash-f { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text2); }
+.dash-f select, .dash-f input { font: inherit; font-size: 13px; font-weight: 400; color: var(--text1); padding: 6px 10px; min-height: 36px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); }
+.dash-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.dash-warn { background: var(--sched-bg); color: var(--sched-tx); border: 1px solid var(--sched-bd); border-radius: var(--radius-md); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+.dash-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.dash-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.dash-kl { font-size: 12px; font-weight: 600; color: var(--text2); }
+.dash-kv { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.dash-kd { font-size: 12px; color: var(--text2); min-height: 16px; }
+.dash-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.dash-row > .rot-card { min-width: 0; }
+.dash-wide { flex: 2 1 520px; } .dash-narrow { flex: 1 1 300px; } .dash-half { flex: 1 1 440px; }
+#dashboardView > .rot-card { margin-bottom: 12px; }
+.dash-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.dash-h h2 { margin: 0; }
+.dash-legend { display: flex; gap: 12px; font-size: 12px; color: var(--text2); }
+.dash-legend i, .dash-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.dash-months { display: flex; align-items: flex-end; gap: 6px; height: 190px; border-bottom: 1px solid var(--border2); }
+.dash-mcol { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.dash-mval { font-size: 11px; font-weight: 700; }
+.dash-mbars { display: flex; align-items: flex-end; gap: 2px; width: 100%; justify-content: center; }
+.dash-bar { width: 40%; max-width: 18px; border-radius: 3px 3px 0 0; }
+.dash-bar.cur { background: var(--brand); } .dash-bar.prev { background: var(--border2); }
+.dash-mlabs { display: flex; gap: 6px; margin: 6px 0 8px; }
+.dash-mlab { flex: 1; text-align: center; font-size: 11px; color: var(--text2); }
+.dash-muted { font-size: 12px; color: var(--text2); font-weight: 400; }
+.dash-stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--surface2); margin-bottom: 10px; }
+.dash-kvrow { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+.dash-barrow { display: grid; grid-template-columns: 120px 1fr 34px; align-items: center; gap: 10px; font-size: 13px; padding: 4px 0; }
+.dash-barrow.wide { grid-template-columns: 210px 1fr 80px; }
+.dash-barrow strong { text-align: right; white-space: nowrap; }
+.dash-barrow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-track { height: 10px; background: var(--surface2); border-radius: 999px; overflow: hidden; }
+.dash-fill { height: 100%; border-radius: 999px; }
+.dash-scroll { overflow-x: auto; } .dash-scroll.tall { max-height: 520px; overflow-y: auto; }
+.dash-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.dash-table th { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); font-weight: 600; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
+.dash-table td { padding: 8px 10px; border-bottom: 1px solid var(--surface2); white-space: nowrap; }
+.dash-link { background: none; border: none; color: var(--brand); font-size: 13px; font-weight: 600; padding: 6px 0; cursor: pointer; }
+.dash-link:hover { color: var(--brand-dark); text-decoration: underline; }
+.dash-alert { border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: 8px; }
+.dash-alert summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 44px; box-sizing: border-box; }
+.dash-alert.none summary { color: var(--text2); font-weight: 500; cursor: default; }
+.rot-card .dash-alert ul { margin: 0 0 10px; padding: 0 12px 0 56px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.dash-alert a { color: var(--text1); font-weight: 600; }
+.dash-badge { min-width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex: none; }
+.dash-badge.red { background: var(--brand-light); color: var(--brand-dark); }
+.dash-badge.amber { background: var(--sched-bg); color: var(--sched-tx); }
+.dash-badge.blue { background: var(--conf-bg); color: var(--conf-tx); }
+.dash-badge.zero { background: var(--surface2); color: var(--text2); }
+.dash-status { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.dash-status.green { background: var(--comp-bg); color: var(--comp-tx); }
+.dash-status.amber { background: var(--sched-bg); color: var(--sched-tx); }
+.dash-status.red { background: var(--brand-light); color: var(--brand-dark); }
+.dash-status.blue { background: var(--conf-bg); color: var(--conf-tx); }
+.dash-status.purple { background: var(--ce-purple-light); color: #3C3489; }
+.dash-status.gray { background: var(--surface2); color: var(--text2); }
+.dash-follow { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.dash-ftile { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.dash-note { font-size: 14px; color: var(--text2); padding: 2rem 0; }
+
 /* ── ROTATION TAB ─────────────────────────────────────── */
 #rotationView { padding-bottom: 2rem; }
 .rot-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 1rem; }
@@ -1011,6 +1075,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
         <button class="view-btn" id="vWeek"  onclick="setView('week')">Week</button>
         <button class="view-btn" id="vList"  onclick="setView('list')">List</button>
         <button class="view-btn" id="vRot" onclick="setView('rotation')" style="display:none">Rotation</button>
+        <button class="view-btn" id="vDash" onclick="setView('dashboard')" style="display:none">Dashboard</button>
       </div>
       <button class="add-event-btn" onclick="openNewEventModal()"><i class="ti ti-plus"></i> New event</button>
       <div class="user-pill">
@@ -1080,6 +1145,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
     </div>
     <div id="listView" style="display:none"></div>
     <div id="rotationView" style="display:none"></div>
+    <div id="dashboardView" style="display:none"></div>
 
   </main>
 </div>
@@ -2343,6 +2409,8 @@ async function onSignedIn() {
   document.getElementById('myEventsTab').style.display = 'inline-flex';
   // Rotation tab: CE team (editors) only
   document.getElementById('vRot').style.display = currentUser.isEditor ? '' : 'none';
+  // Dashboard tab: CE leadership only
+  document.getElementById('vDash').style.display = canSeeDashboard() ? '' : 'none';
 
   await loadRosterAndAvailability();
   await loadEvents();
@@ -2485,6 +2553,7 @@ function spItemToEvent(item) {
     teamEvent: f.CE_IsTeamEvent ? 'yes' : '',
     documentLink: f.CE_DocumentLink || '',
     marketId:  marketLookupId(f, 'CE_Market'),   // '' = default market (KC Metro)
+    cancelReason: f.CE_CancellationReason || '',
     partnerId: f.CE_PartnerLookupId != null && f.CE_PartnerLookupId !== '' ? String(f.CE_PartnerLookupId) : (f.CE_Partner && f.CE_Partner.LookupId != null ? String(f.CE_Partner.LookupId) : ''),
   };
 }
@@ -3559,9 +3628,400 @@ window.addEventListener('beforeunload', e => { if (ROT.dirty) { e.preventDefault
 
 
 // ── RENDER ────────────────────────────────────────────────
+// ── LEADERSHIP DASHBOARD (built 12/19/26 — project doc ce-leadership-dashboard-design) ──
+// Read-only. Shown to CE leadership only (Krista, Winnie, Peyton, Jim). Uses the events already
+// loaded, the roster, the rotation, and CE Provider Confirmations (loaded when the tab opens).
+const DASHBOARD_EMAILS = [
+  'krista@fitmjc.com', 'krista.schoutko@fitmjc.com',
+  'winnie@fitmjc.com', 'winnie.wilson@fitmjc.com',
+  'peyton@fitmjc.com', 'peyton.brown@fitmjc.com',
+  'jim@fitmjc.com', 'jim.heatherman@fitmjc.com',
+];
+function canSeeDashboard() { return DASHBOARD_EMAILS.includes(String(currentUser.email || '').toLowerCase()); }
+const DASH = { period: 'ytd', from: '', to: '', markets: null, clinic: '', category: '', conf: null, confLoading: false, confError: false, partnersAll: false };
+
+function dashToday() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }); }
+function dashFmt(d) { return d ? dParse(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—'; }
+function dashFmtY(d) { return d ? dParse(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—'; }
+function dashShiftYear(d) { const [y, m, dd] = d.split('-'); return `${Number(y) - 1}-${m}-${m === '02' && dd === '29' ? '28' : dd}`; }
+function dashPct(a, b) { return b ? Math.round(a / b * 100) : null; }
+function dashRange() {
+  const t = dashToday(); const [y, m] = t.split('-').map(Number);
+  const pad = n => String(n).padStart(2, '0');
+  const lastDay = (yy, mm) => new Date(yy, mm, 0).getDate();
+  const q0 = Math.floor((m - 1) / 3) * 3 + 1;
+  switch (DASH.period) {
+    case 'upcoming': return { from: t, to: '9999-12-31', label: 'Today and upcoming', future: true };
+    case 'prevweek': { const mon = dAdd(mondayOf(t), -7); return { from: mon, to: dAdd(mon, 6), label: `Previous week (${dashFmt(mon)} – ${dashFmt(dAdd(mon, 6))})` }; }
+    case 'last90': return { from: dAdd(t, -89), to: t, label: 'Last 90 days' };
+    case 'quarter': return { from: `${y}-${pad(q0)}-01`, to: `${y}-${pad(q0 + 2)}-${lastDay(y, q0 + 2)}`, label: `Q${(q0 + 2) / 3} ${y}` };
+    case 'lastquarter': { let qy = y, qs = q0 - 3; if (qs < 1) { qs += 12; qy--; } return { from: `${qy}-${pad(qs)}-01`, to: `${qy}-${pad(qs + 2)}-${lastDay(qy, qs + 2)}`, label: `Q${(qs + 2) / 3} ${qy}` }; }
+    case 'custom': {
+      const f = DASH.from || `${y}-01-01`, to = DASH.to || t;
+      const a = f <= to ? f : to, b = f <= to ? to : f;
+      return { from: a, to: b, label: `${dashFmtY(a)} – ${dashFmtY(b)}` };
+    }
+    default: return { from: `${y}-01-01`, to: t, label: `${y} year to date` };
+  }
+}
+function dashEmails(e) { return `${e.providerEmail || ''};${e.providersEmail || ''}`.toLowerCase().split(';').map(s => s.trim()).filter(Boolean); }
+function dashClinics(e) {
+  const out = new Set();
+  dashEmails(e).forEach(em => { const p = PROVIDER_ROSTER.find(x => x.email === em); if (p && p.location) out.add(p.location); });
+  return [...out];
+}
+function dashCatKey(e) { return e.teamEvent === 'yes' ? 'team' : (e.category === 'Physician Meeting' ? 'Physician Meeting' : 'Community Event'); }
+function dashEventMatches(e) {
+  if (!e.date) return false;
+  if (marketsOn() && DASH.markets && DASH.markets.size && !DASH.markets.has(eventMarketId(e))) return false;
+  if (DASH.category && dashCatKey(e) !== DASH.category) return false;
+  if (DASH.clinic && !dashClinics(e).includes(DASH.clinic)) return false;
+  return true;
+}
+function dashProviderMatches(p) {
+  if (marketsOn() && DASH.markets && DASH.markets.size && !DASH.markets.has(homeMarketOf(p))) return false;
+  if (DASH.clinic && p.location !== DASH.clinic) return false;
+  return true;
+}
+function dashOnTeam(e, m) {
+  const em = String(e.ceTeamEmail || '').toLowerCase();
+  if ((m.emails || []).some(x => em.includes(x))) return true;
+  return String(e.ceTeam || '').toLowerCase().includes(m.name.toLowerCase());
+}
+
+async function dashLoadConfirmations() {
+  if (DASH.confLoading) return;
+  DASH.confLoading = true; DASH.confError = false;
+  try {
+    const token = await getToken();
+    const items = await graphGetAll(`${GRAPH_BASE}/sites/${SP_SITE_ID}/lists/${CE_CONFIRMATIONS_LIST_ID}/items?expand=fields($select=*)&$top=999`, token);
+    DASH.conf = items.map(it => {
+      const f = it.fields || {};
+      return {
+        eventId: f.CE_EventId != null ? String(Math.round(Number(f.CE_EventId))) : '',
+        email: String(f.CE_ProviderEmail || '').toLowerCase(),
+        status: f.CE_Confirmed?.Value || f.CE_Confirmed || 'Pending',
+        reminders: Number(f.CE_ReminderCount) || 0,
+        escalated: !!f.CE_EscalationSent,
+      };
+    }).filter(c => c.eventId && c.status !== 'Removed');
+  } catch (e) { console.warn('Dashboard: confirmations not loaded', e); DASH.conf = []; DASH.confError = true; }
+  DASH.confLoading = false;
+  if (curView === 'dashboard') renderDashboard();
+}
+async function dashRefresh() {
+  DASH.conf = null;
+  await loadEvents();
+  dashLoadConfirmations();
+}
+function dashSet(key, val) {
+  DASH[key] = val;
+  if (key === 'period' && val === 'custom' && !DASH.from) { const t = dashToday(); DASH.from = `${t.slice(0, 4)}-01-01`; DASH.to = t; }
+  renderDashboard();
+}
+function dashToggleMarket(id) {
+  const all = MARKETS.filter(m => m.active).map(m => m.id);
+  if (!DASH.markets) DASH.markets = new Set(all);
+  if (id === 'all') DASH.markets = new Set(all);
+  else if (DASH.markets.has(id)) { if (DASH.markets.size > 1) DASH.markets.delete(id); }
+  else DASH.markets.add(id);
+  renderDashboard();
+}
+function dashCsv(name, rows) {
+  const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+let DASH_LAST = {};   // tables of the last render, for the Excel downloads
+function dashDownload(which) {
+  const R = dashRange(), tag = `${R.from}_to_${R.to === '9999-12-31' ? 'upcoming' : R.to}`;
+  if (which === 'partners') dashCsv(`CE_Partners_${tag}.csv`, [['Community partner', 'Type', 'Market', 'Events in period', 'Last event', 'Next event'], ...DASH_LAST.partners.map(p => [p.name, p.type, p.market, p.n, p.last, p.next])]);
+  if (which === 'providers') dashCsv(`CE_Provider_Participation_${tag}.csv`, [['Provider', 'Clinic', 'Market', 'Tier', 'Rotation weeks', 'Events', 'Team events', 'Confirmed', 'Status'], ...DASH_LAST.providers.map(p => [p.name, p.clinic, p.market, p.tier, p.weeks, p.events, p.team, p.rate, p.status])]);
+}
+
+function renderDashboard() {
+  const el = document.getElementById('dashboardView');
+  if (!canSeeDashboard()) { el.innerHTML = '<p class="dash-note">The dashboard is available to CE leadership.</p>'; return; }
+  if (DASH.conf === null && !DASH.confLoading) dashLoadConfirmations();
+  if (marketsOn() && !DASH.markets) DASH.markets = new Set(MARKETS.filter(m => m.active).map(m => m.id));
+
+  const R = dashRange(), today = dashToday();
+  const inR = (e, r) => e.date >= r.from && e.date <= r.to;
+  const all = events.filter(dashEventMatches);
+  const period = all.filter(e => inR(e, R));
+  const live = period.filter(e => e.status !== 'Cancelled');
+  const cancelled = period.filter(e => e.status === 'Cancelled');
+  const earliest = events.reduce((m, e) => (e.date && e.date < m ? e.date : m), '9999-12-31');
+  const prevR = R.future ? null : { from: dashShiftYear(R.from), to: dashShiftYear(R.to) };
+  const prevOK = !!prevR && earliest <= prevR.to;
+  const prevPartial = prevOK && earliest > prevR.from;   // history starts partway through last year's period
+  const prevLive = prevOK ? all.filter(e => inR(e, prevR) && e.status !== 'Cancelled') : null;
+  const prevCancelled = prevOK ? all.filter(e => inR(e, prevR) && e.status === 'Cancelled') : null;
+
+  // Confirmation records for the period's events
+  const confFor = list => { const ids = new Set(list.map(e => String(e.id))); return (DASH.conf || []).filter(c => ids.has(c.eventId)); };
+  const conf = confFor(live), prevConf = prevOK ? confFor(prevLive) : null;
+  const confirmedOf = cs => cs.filter(c => c.status === 'Confirmed');
+  const rate = cs => dashPct(confirmedOf(cs).length, cs.length);
+  const noReminder = cs => dashPct(confirmedOf(cs).filter(c => !c.reminders && !c.escalated).length, confirmedOf(cs).length);
+  const confReady = DASH.conf !== null;
+
+  const noPrev = prevR ? 'No data for last year yet' : '';
+  const dCount = (cur, prev) => !prevOK ? noPrev : (!prev ? (cur ? 'None in the same period last year' : '') : `${cur - prev >= 0 ? '+' : ''}${Math.round((cur - prev) / prev * 100)}% vs last year (${prev})`);
+  const dRate = (cur, prev) => !prevOK || cur === null || prev === null ? noPrev : `${cur - prev >= 0 ? '+' : ''}${cur - prev} pts vs last year`;
+  const partnerSet = new Set(live.map(e => e.partnerId).filter(Boolean));
+  const prevPartnerSet = prevOK ? new Set(prevLive.map(e => e.partnerId).filter(Boolean)) : null;
+  const kpis = [
+    { label: R.future ? 'Events booked' : 'Events', value: live.length, delta: dCount(live.length, prevLive && prevLive.length) },
+    { label: 'Partners reached', value: partnerSet.size, delta: dCount(partnerSet.size, prevPartnerSet && prevPartnerSet.size) },
+    { label: 'Confirmation rate', value: confReady ? (rate(conf) === null ? '—' : rate(conf) + '%') : '…', delta: confReady ? dRate(rate(conf), prevConf && rate(prevConf)) : '' },
+    { label: 'Confirmed before any reminder', value: confReady ? (noReminder(conf) === null ? '—' : noReminder(conf) + '%') : '…', delta: confReady ? dRate(noReminder(conf), prevConf && noReminder(prevConf)) : '' },
+    { label: 'Escalations', value: confReady ? conf.filter(c => c.escalated).length : '…', delta: confReady && prevOK ? `${prevConf.filter(c => c.escalated).length} last year` : (confReady ? noPrev : '') },
+    { label: 'Cancellations', value: cancelled.length, delta: period.length ? `${dashPct(cancelled.length, period.length)}% of scheduled` + (prevOK ? ` · ${prevCancelled.length} last year` : '') : '' },
+  ];
+
+  // Events by month (the period's year, vs the year before)
+  const yr = Number((R.future ? today : R.from).slice(0, 4));
+  const byMonth = y => { const a = Array(12).fill(0); all.forEach(e => { if (e.status !== 'Cancelled' && Number(e.date.slice(0, 4)) === y) a[Number(e.date.slice(5, 7)) - 1]++; }); return a; };
+  const cur = byMonth(yr), prev = earliest <= `${yr - 1}-12-31` ? byMonth(yr - 1) : null;
+  const maxM = Math.max(1, ...cur, ...(prev || [0]));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthBars = MON.map((lab, i) => `
+    <div class="dash-mcol" title="${lab} ${yr}: ${cur[i]}${prev ? ` · ${yr - 1}: ${prev[i]}` : ''}">
+      <div class="dash-mval">${cur[i] || ''}</div>
+      <div class="dash-mbars">
+        <div class="dash-bar cur" style="height:${Math.round(cur[i] / maxM * 140)}px"></div>
+        ${prev ? `<div class="dash-bar prev" style="height:${Math.round(prev[i] / maxM * 140)}px"></div>` : ''}
+      </div>
+    </div>`).join('');
+  const monthLabels = MON.map(lab => `<div class="dash-mlab">${lab}</div>`).join('');
+
+  // Mix and clinics
+  const mixKeys = [['Community Event', 'Community events', 'var(--brand)'], ['Physician Meeting', 'Physician events', 'var(--conf-bd)'], ['team', 'Team events', 'var(--ce-purple)']];
+  const mix = mixKeys.map(([k, lab, col]) => ({ lab, col, n: live.filter(e => dashCatKey(e) === k).length }));
+  const mixTotal = Math.max(1, mix.reduce((a, b) => a + b.n, 0));
+  const clinicCount = {};
+  live.forEach(e => dashClinics(e).forEach(c => { clinicCount[c] = (clinicCount[c] || 0) + 1; }));
+  const clinics = Object.entries(clinicCount).sort((a, b) => b[1] - a[1]);
+  const maxC = Math.max(1, ...clinics.map(c => c[1]));
+
+  // Partners
+  const liveAll = all.filter(e => e.status !== 'Cancelled');
+  const pRows = {};
+  live.forEach(e => { const k = e.partnerId || ''; pRows[k] = (pRows[k] || 0) + 1; });
+  const partners = Object.entries(pRows).filter(([k]) => k).map(([id, n]) => {
+    const pt = partnerById(id) || {};
+    const evs = liveAll.filter(e => e.partnerId === id);
+    const past = evs.filter(e => e.date <= today).map(e => e.date).sort();
+    const fut = evs.filter(e => e.date > today).map(e => e.date).sort();
+    return { name: pt.name || '(removed partner)', type: pt.type || '', market: marketsOn() ? marketName(pt.marketId || defaultMarketId()) : '', n, last: past.length ? past[past.length - 1] : '', next: fut[0] || '' };
+  }).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const noPartner = pRows[''] || 0;
+  const partnersShown = DASH.partnersAll ? partners : partners.slice(0, 10);
+
+  // CE team by week (Mon–Sun)
+  let wkStart, wkCount;
+  if (R.future) { wkStart = mondayOf(today); wkCount = 8; }
+  else { const endMon = mondayOf(R.to); const span = Math.floor(dDiff(mondayOf(R.from), endMon) / 7) + 1; wkCount = Math.min(12, span); wkStart = dAdd(endMon, -7 * (wkCount - 1)); }
+  const weeks = Array.from({ length: wkCount }, (_, i) => dAdd(wkStart, 7 * i));
+  const teamRows = CE_TEAM_MEMBERS.map(m => {
+    const counts = weeks.map(w => liveAll.filter(e => e.date >= w && e.date <= dAdd(w, 6) && dashOnTeam(e, m)).length);
+    return { name: m.name, counts, total: counts.reduce((a, b) => a + b, 0) };
+  });
+
+  // How providers respond
+  const funnel = [
+    ['Confirmed before any reminder', conf.filter(c => c.status === 'Confirmed' && !c.reminders && !c.escalated).length, 'var(--comp-bd)'],
+    ['Confirmed after reminders', conf.filter(c => c.status === 'Confirmed' && c.reminders && !c.escalated).length, 'var(--conf-bd)'],
+    ['Confirmed after escalation', conf.filter(c => c.status === 'Confirmed' && c.escalated).length, 'var(--sched-bd)'],
+    ['Reported a conflict', conf.filter(c => c.status === 'Conflict').length, 'var(--brand)'],
+    ['Still waiting', conf.filter(c => c.status === 'Pending').length, 'var(--text3)'],
+  ];
+  const maxF = Math.max(1, ...funnel.map(f => f[1]));
+
+  // Needs attention: the next 14 days (market, clinic and category filters apply; period doesn't)
+  const d7 = dAdd(today, 7), d14 = dAdd(today, 14);
+  const soon = liveAll.filter(e => e.date >= today && e.date <= d14).sort((a, b) => a.date.localeCompare(b.date));
+  const confByEvent = {};
+  (DASH.conf || []).forEach(c => { (confByEvent[c.eventId] = confByEvent[c.eventId] || []).push(c); });
+  const notConfirmed = soon.filter(e => e.date <= d7 && (confByEvent[String(e.id)] || []).some(c => c.status !== 'Confirmed'));
+  const noProvider = soon.filter(e => !dashEmails(e).length && !e.provider && !e.providers);
+  const tbd = soon.filter(e => e.location === 'TBD' || (!e.location && (!e.address || e.address === 'TBD')) || isTimeTBD(e.timeRaw));
+  const openEsc = liveAll.filter(e => e.date >= today && (confByEvent[String(e.id)] || []).some(c => c.escalated && c.status === 'Pending')).sort((a, b) => a.date.localeCompare(b.date));
+  const emptyWeekends = [];
+  for (let i = 0; i < 4; i++) {
+    const mon = dAdd(mondayOf(today), 7 * i), sat = dAdd(mon, 5), sun = dAdd(mon, 6);
+    if (sun < today) continue;
+    const mkts = marketsOn() ? [...(DASH.markets || [])] : [''];
+    mkts.forEach(mk => {
+      const onRot = ROTATION_ROWS.some(r => r.weekStart === mon && (!mk || rowMarket(r) === mk));
+      const hasEv = liveAll.some(e => (e.date === sat || e.date === sun) && (!mk || eventMarketId(e) === mk));
+      if (onRot && !hasEv) emptyWeekends.push({ mon, mk });
+    });
+  }
+  const evLink = e => `<li><a href="#" onclick="openDetailModal('${e.id}');return false;">${escHtml(e.title || 'Event')}</a> <span class="dash-muted">${dashFmt(e.date)}${marketsOn() ? ' · ' + escHtml(marketName(eventMarketId(e))) : ''}</span></li>`;
+  const alerts = [
+    { n: notConfirmed.length, title: 'Events in the next 7 days not fully confirmed', list: notConfirmed.map(evLink).join(''), tone: 'red', needsConf: true },
+    { n: noProvider.length, title: 'Events in the next 14 days with no provider', list: noProvider.map(evLink).join(''), tone: 'red' },
+    { n: openEsc.length, title: 'Escalated and still waiting on the provider', list: openEsc.map(evLink).join(''), tone: 'red', needsConf: true },
+    { n: tbd.length, title: 'Location or time still TBD (next 14 days)', list: tbd.map(evLink).join(''), tone: 'amber' },
+    { n: emptyWeekends.length, title: 'Rotation weekends with no event booked (next 4 weeks)', list: emptyWeekends.map(w => `<li>Weekend of ${dashFmt(dAdd(w.mon, 5))}${w.mk ? ' · ' + escHtml(marketName(w.mk)) : ''}</li>`).join(''), tone: 'blue' },
+  ];
+
+  // Provider participation
+  const rotMonFrom = mondayOf(R.from === '9999-12-31' ? today : R.from), rotTo = R.to;
+  const providers = PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' && dashProviderMatches(p)).map(p => {
+    const t = tierOn(p, today);
+    const mine = live.filter(e => dashEmails(e).includes(p.email));
+    const myConf = conf.filter(c => c.email === p.email);
+    const onLeave = p.leaveStart && p.leaveStart <= today && (!p.leaveReturn || p.leaveReturn > today);
+    let status = 'On rotation';
+    if (onLeave) status = 'On leave';
+    else if (t.kind === 'team') status = 'Team only';
+    else if (t.kind === 'legacy') status = 'No hire date';
+    else if (t.kind === 'events') { const used = countAssignments(p.email, today, t.per); status = used > t.n ? 'Over allowance' : used === t.n ? 'At allowance' : 'Under allowance'; }
+    return {
+      name: p.name, clinic: p.location || '', market: marketsOn() ? marketName(homeMarketOf(p)) : '', tier: t.label || '',
+      weeks: ROTATION_ROWS.filter(r => r.email === p.email && r.weekStart >= rotMonFrom && r.weekStart <= rotTo).length,
+      events: mine.filter(e => e.teamEvent !== 'yes').length, team: mine.filter(e => e.teamEvent === 'yes').length,
+      rate: confReady && myConf.length ? `${confirmedOf(myConf).length} of ${myConf.length}` : '—', status,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const statusTone = { 'Over allowance': 'red', 'On leave': 'blue', 'Team only': 'purple', 'Under allowance': 'amber', 'At allowance': 'green', 'On rotation': 'green', 'No hire date': 'gray' };
+
+  // Cancellations and follow-through
+  const reasons = {};
+  cancelled.forEach(e => { const r = (e.cancelReason || '').trim() || 'No reason recorded'; reasons[r] = (reasons[r] || 0) + 1; });
+  const reasonRows = Object.entries(reasons).sort((a, b) => b[1] - a[1]);
+  const maxR = Math.max(1, ...reasonRows.map(r => r[1]));
+  const held = live.filter(e => e.date < today);
+  const yes = v => String(v || '').toLowerCase() === 'yes';
+  const follow = [
+    ['Event coordinator sent', held.filter(e => yes(e.followup)).length],
+    ['Week of email to coordinator sent', held.filter(e => yes(e.weekCoord)).length],
+    ['Social photo captured', held.filter(e => yes(e.photo)).length],
+  ];
+
+  DASH_LAST = { partners: partners.map(p => ({ ...p, last: p.last ? dashFmtY(p.last) : '', next: p.next ? dashFmtY(p.next) : '' })), providers };
+
+  // ── Markup ──
+  const clinicsList = [...new Set(PROVIDER_ROSTER.map(p => p.location).filter(Boolean))].sort();
+  const sel = (v, cur) => v === cur ? ' selected' : '';
+  const periodOpts = [['ytd', `${today.slice(0, 4)} year to date`], ['upcoming', 'Today and upcoming'], ['prevweek', 'Previous week (Mon–Sun)'], ['last90', 'Last 90 days'], ['quarter', 'This quarter'], ['lastquarter', 'Last quarter'], ['custom', 'Custom dates']]
+    .map(([v, l]) => `<option value="${v}"${sel(v, DASH.period)}>${l}</option>`).join('');
+  const marketChips = marketsOn() ? MARKETS.filter(m => m.active).map(m => `<button type="button" class="mkt-chip${DASH.markets.has(m.id) ? ' active' : ''}" aria-pressed="${DASH.markets.has(m.id)}" onclick="dashToggleMarket('${m.id}')">${escHtml(m.name)}</button>`).join('') : '';
+  const bar = (n, max, col) => `<div class="dash-track"><div class="dash-fill" style="width:${Math.round(n / max * 100)}%;background:${col}"></div></div>`;
+
+  el.innerHTML = `
+  <div class="rot-head">
+    <div class="rot-head-main">
+      <div class="rot-title-row"><h1 class="rot-title">Leadership dashboard</h1><span class="rot-pill rot-pill-none">${escHtml(R.label)}</span></div>
+      <div class="rot-sub">Read-only summary of the CE Calendar, confirmations and rotation. ${prevR ? 'Compared with the same dates last year.' : ''}${prevPartial ? ` Event history starts ${dashFmtY(earliest)}, so last year's numbers are partial.` : ''}</div>
+    </div>
+    <div class="rot-actions"><button type="button" class="rot-btn" onclick="dashRefresh()"><i class="ti ti-refresh" aria-hidden="true"></i> Refresh</button></div>
+  </div>
+
+  <div class="dash-filters">
+    <label class="dash-f">Period<select onchange="dashSet('period', this.value)">${periodOpts}</select></label>
+    ${DASH.period === 'custom' ? `
+    <label class="dash-f">From<input type="date" value="${DASH.from}" onchange="dashSet('from', this.value)"></label>
+    <label class="dash-f">To<input type="date" value="${DASH.to}" onchange="dashSet('to', this.value)"></label>` : ''}
+    ${marketsOn() ? `<div class="dash-f">Market<div class="dash-chips" role="group" aria-label="Markets">${marketChips}</div></div>` : ''}
+    <label class="dash-f">Clinic<select onchange="dashSet('clinic', this.value)"><option value="">All clinics</option>${clinicsList.map(c => `<option${sel(c, DASH.clinic)}>${escHtml(c)}</option>`).join('')}</select></label>
+    <label class="dash-f">Category<select onchange="dashSet('category', this.value)">
+      <option value="">All categories</option>
+      <option value="Community Event"${sel('Community Event', DASH.category)}>Community events</option>
+      <option value="Physician Meeting"${sel('Physician Meeting', DASH.category)}>Physician events</option>
+      <option value="team"${sel('team', DASH.category)}>Team events</option>
+    </select></label>
+  </div>
+  ${DASH.confError ? `<div class="dash-warn">Couldn't load provider confirmations, so the response numbers are missing. Click Refresh to try again.</div>` : ''}
+
+  <section class="dash-kpis" aria-label="Key numbers">
+    ${kpis.map(k => `<div class="dash-kpi"><div class="dash-kl">${k.label}</div><div class="dash-kv">${k.value}</div><div class="dash-kd">${escHtml(k.delta || '')}</div></div>`).join('')}
+  </section>
+
+  <div class="dash-row">
+    <section class="rot-card dash-wide">
+      <div class="dash-h"><h2>Events by month — ${yr}</h2>
+        <div class="dash-legend"><span><i style="background:var(--brand)"></i>${yr}</span>${prev ? `<span><i style="background:var(--border2)"></i>${yr - 1}</span>` : ''}</div></div>
+      <div class="dash-months">${monthBars}</div>
+      <div class="dash-mlabs">${monthLabels}</div>
+      <p class="dash-muted">Held and scheduled events, cancellations excluded. Filters apply; the period doesn't.${prev ? '' : ` No ${yr - 1} events to compare with yet.`}</p>
+    </section>
+    <section class="rot-card dash-narrow">
+      <h2>Event mix</h2>
+      <div class="dash-stack">${mix.map(m => `<div style="width:${m.n / mixTotal * 100}%;background:${m.col}" title="${m.lab}: ${m.n}"></div>`).join('')}</div>
+      ${mix.map(m => `<div class="dash-kvrow"><span><i class="dash-dot" style="background:${m.col}"></i>${m.lab}</span><strong>${m.n}</strong></div>`).join('')}
+      <h2 style="margin-top:16px">Events by clinic</h2>
+      ${clinics.length ? clinics.slice(0, 8).map(([c, n]) => `<div class="dash-barrow"><span>${escHtml(c)}</span>${bar(n, maxC, 'var(--brand-dark)')}<strong>${n}</strong></div>`).join('') : '<p class="dash-muted">No events in this period.</p>'}
+      <p class="dash-muted">By the clinic of each assigned provider; an event with providers from two clinics counts for both.</p>
+    </section>
+  </div>
+
+  <div class="dash-row">
+    <section class="rot-card dash-half">
+      <div class="dash-h"><h2>Events by community partner</h2><button type="button" class="dash-link" onclick="dashDownload('partners')">Download for Excel</button></div>
+      ${partners.length ? `<div class="dash-scroll"><table class="dash-table"><thead><tr><th>Partner</th><th>Type</th>${marketsOn() ? '<th>Market</th>' : ''}<th>Events</th><th>Last</th><th>Next</th></tr></thead><tbody>
+        ${partnersShown.map(p => `<tr><td><strong>${escHtml(p.name)}</strong></td><td>${escHtml(p.type)}</td>${marketsOn() ? `<td>${escHtml(p.market)}</td>` : ''}<td>${p.n}</td><td>${p.last ? dashFmtY(p.last) : '—'}</td><td>${p.next ? dashFmtY(p.next) : '—'}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="dash-muted">No events with a partner in this period.</p>'}
+      ${partners.length > 10 ? `<button type="button" class="dash-link" onclick="DASH.partnersAll=!DASH.partnersAll;renderDashboard()">${DASH.partnersAll ? 'Show top 10' : `Show all ${partners.length} partners`}</button>` : ''}
+      ${noPartner ? `<p class="dash-muted">${noPartner} event${noPartner === 1 ? '' : 's'} in this period have no partner yet.</p>` : ''}
+    </section>
+    <section class="rot-card dash-half">
+      <h2>CE team — events by week</h2>
+      <div class="dash-scroll"><table class="dash-table"><thead><tr><th>CE team member</th>${weeks.map(w => `<th title="Week of ${dashFmtY(w)}">${dashFmt(w)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+        ${teamRows.map(t => `<tr><td><strong>${escHtml(t.name)}</strong></td>${t.counts.map(c => `<td>${c || '·'}</td>`).join('')}<td><strong>${t.total}</strong></td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="dash-muted">Events each CE team member is assigned to, Monday–Sunday weeks${R.future ? ' (this week and the next 7)' : ` (last ${wkCount} week${wkCount === 1 ? '' : 's'} of the period)`}.</p>
+    </section>
+  </div>
+
+  <div class="dash-row">
+    <section class="rot-card dash-half">
+      <h2>How providers respond</h2>
+      ${!confReady ? '<p class="dash-muted">Loading confirmations…</p>' : conf.length ? `
+        <p class="dash-muted" style="margin-top:0">${conf.length} confirmation request${conf.length === 1 ? '' : 's'} for this period's events.</p>
+        ${funnel.map(([lab, n, col]) => `<div class="dash-barrow wide"><span>${lab}</span>${bar(n, maxF, col)}<strong>${n} <span class="dash-muted">${dashPct(n, conf.length)}%</span></strong></div>`).join('')}` : '<p class="dash-muted">No confirmation requests for this period.</p>'}
+    </section>
+    <section class="rot-card dash-half">
+      <h2>Needs attention</h2>
+      <p class="dash-muted" style="margin-top:0">Next 14 days. Click an event to open it.</p>
+      ${alerts.map(a => `<details class="dash-alert${a.n ? '' : ' none'}"${a.n && a.tone === 'red' ? ' open' : ''}>
+        <summary><span class="dash-badge ${a.n ? a.tone : 'zero'}">${a.needsConf && !confReady ? '…' : a.n}</span>${a.title}</summary>
+        ${a.n ? `<ul>${a.list}</ul>` : ''}</details>`).join('')}
+    </section>
+  </div>
+
+  <section class="rot-card">
+    <div class="dash-h"><h2>Provider participation</h2><button type="button" class="dash-link" onclick="dashDownload('providers')">Download for Excel</button></div>
+    <p class="dash-muted" style="margin-top:0">Events and rotation weeks in the period against each provider's tier today. Team events never count toward the allowance. Status is for the current month or quarter.</p>
+    <div class="dash-scroll tall"><table class="dash-table"><thead><tr><th>Provider</th><th>Clinic</th>${marketsOn() ? '<th>Market</th>' : ''}<th>Tier</th><th>Rotation weeks</th><th>Events</th><th>Team events</th><th>Confirmed</th><th>Status</th></tr></thead><tbody>
+      ${providers.map(p => `<tr><td><strong>${escHtml(p.name)}</strong></td><td>${escHtml(p.clinic)}</td>${marketsOn() ? `<td>${escHtml(p.market)}</td>` : ''}<td>${escHtml(p.tier)}</td><td>${p.weeks}</td><td>${p.events}</td><td>${p.team}</td><td>${p.rate}</td><td><span class="dash-status ${statusTone[p.status] || 'gray'}">${p.status}</span></td></tr>`).join('')}
+    </tbody></table></div>
+  </section>
+
+  <div class="dash-row">
+    <section class="rot-card dash-half">
+      <h2>Cancellations</h2>
+      ${cancelled.length ? `<p class="dash-muted" style="margin-top:0">${cancelled.length} of ${period.length} scheduled events (${dashPct(cancelled.length, period.length)}%).</p>
+        ${reasonRows.map(([r, n]) => `<div class="dash-barrow wide"><span>${escHtml(r)}</span>${bar(n, maxR, 'var(--sched-bd)')}<strong>${n}</strong></div>`).join('')}
+        <p class="dash-muted">Reasons are only recorded for events cancelled since the cancel step started asking for one.</p>` : '<p class="dash-muted">No cancellations in this period.</p>'}
+    </section>
+    <section class="rot-card dash-half">
+      <h2>Event follow-through</h2>
+      ${held.length ? `<p class="dash-muted" style="margin-top:0">Coordinator checklist on the ${held.length} event${held.length === 1 ? '' : 's'} already held in this period.</p>
+        <div class="dash-follow">${follow.map(([lab, n]) => { const pc = dashPct(n, held.length); return `<div class="dash-ftile"><span class="dash-kl">${lab}</span><span class="dash-kv">${pc}%</span>${bar(pc, 100, pc >= 85 ? 'var(--comp-bd)' : 'var(--sched-bd)')}<span class="dash-muted">${n} of ${held.length}</span></div>`; }).join('')}</div>`
+        : '<p class="dash-muted">No events held yet in this period.</p>'}
+    </section>
+  </div>`;
+}
+
 function render() {
   updateStats();
   if (curView === 'rotation') { renderRotation(); return; }
+  if (curView === 'dashboard') { renderDashboard(); return; }
   if (curView === 'list')  renderList();
   else if (curView === 'week') renderWeek();
   else renderCalendar();
@@ -4490,13 +4950,16 @@ function setView(v) {
   document.getElementById('vWeek').classList.toggle('active',  v === 'week');
   document.getElementById('vList').classList.toggle('active',  v === 'list');
   document.getElementById('vRot').classList.toggle('active',  v === 'rotation');
+  document.getElementById('vDash').classList.toggle('active', v === 'dashboard');
+  document.getElementById('dashboardView').style.display = v === 'dashboard' ? 'block' : 'none';
   document.getElementById('monthView').style.display = v === 'month' ? 'block' : 'none';
   document.getElementById('weekView').style.display  = v === 'week'  ? 'block' : 'none';
   document.getElementById('listView').style.display  = v === 'list'  ? 'block' : 'none';
   document.getElementById('rotationView').style.display = v === 'rotation' ? 'block' : 'none';
-  document.getElementById('statsRow').style.display  = v === 'rotation' ? 'none' : '';
-  document.getElementById('filterBar').style.display = v === 'rotation' ? 'none' : '';
-  document.querySelector('.nav-center').style.visibility = v === 'rotation' ? 'hidden' : '';
+  const fullPage = v === 'rotation' || v === 'dashboard';
+  document.getElementById('statsRow').style.display  = fullPage ? 'none' : '';
+  document.getElementById('filterBar').style.display = fullPage ? 'none' : '';
+  document.querySelector('.nav-center').style.visibility = fullPage ? 'hidden' : '';
   render();
 }
 
