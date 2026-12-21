@@ -3708,8 +3708,9 @@ function dashProviderMatches(p) {
   return true;
 }
 // Response time in hours: from the confirmation request (CE_ConfirmationSent, else the record's creation)
-// to the provider's answer (CE_RespondedAt, stamped by the confirm / conflict flows from 12/21/26 on).
+// to the provider's answer (CE_ConfirmedDate, stamped by the confirm / conflict flows).
 function dashRespHours(c) { if (!c.responded) return null; const h = (c.responded - (c.sent || c.created)) / 3600000; return h >= 0 ? h : null; }
+function dashMedianResp(cs) { const hs = cs.map(dashRespHours).filter(h => h !== null).sort((a, b) => a - b); if (!hs.length) return null; const m = Math.floor(hs.length / 2); return hs.length % 2 ? hs[m] : (hs[m - 1] + hs[m]) / 2; }
 function dashAvgResp(cs) { const hs = cs.map(dashRespHours).filter(h => h !== null); return hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : null; }
 function dashFmtHours(h) { if (h === null) return '—'; if (h < 1) return '< 1 hr'; if (h < 48) return `${Math.round(h)} hr${Math.round(h) === 1 ? '' : 's'}`; return `${(h / 24).toFixed(1)} days`; }
 function dashOnTeam(e, m) {
@@ -3734,7 +3735,9 @@ async function dashLoadConfirmations() {
         escalated: !!f.CE_EscalationSent,
         sent: f.CE_ConfirmationSent ? Date.parse(f.CE_ConfirmationSent) : null,
         created: it.createdDateTime ? Date.parse(it.createdDateTime) : null,
-        responded: f.CE_RespondedAt ? Date.parse(f.CE_RespondedAt) : null,
+        // CE_ConfirmedDate is stamped by the confirm and conflict flows when the provider answers the form
+        // (checked 12/21/26: matches the Forms submission time within a minute on all 168 records)
+        responded: f.CE_ConfirmedDate ? Date.parse(f.CE_ConfirmedDate) : (f.CE_RespondedAt ? Date.parse(f.CE_RespondedAt) : null),
       };
     }).filter(c => c.eventId && c.status !== 'Removed');
   } catch (e) { console.warn('Dashboard: confirmations not loaded', e); DASH.conf = []; DASH.confError = true; }
@@ -3814,7 +3817,7 @@ function renderDashboard() {
     { label: 'New partners', value: newPartners(R), delta: dCount(newPartners(R), prevOK ? newPartners(prevR) : null), title: "Partners whose first event with F.I.T. falls in this period" },
     { label: 'Confirmed by providers', value: confReady ? (rate(conf) === null ? '—' : rate(conf) + '%') : '…', sub: confReady ? rateTxt(conf) : '', delta: confReady ? dRate(rate(conf), prevConf && rate(prevConf)) : '' },
     { label: 'Confirmed before any reminder', value: confReady ? (noReminder(conf) === null ? '—' : noReminder(conf) + '%') : '…', sub: confReady && confirmedOf(conf).length ? `${confirmedOf(conf).filter(c => !c.reminders && !c.escalated).length} of ${confirmedOf(conf).length} confirmed` : '', delta: confReady ? dRate(noReminder(conf), prevConf && noReminder(prevConf)) : '' },
-    { label: 'Avg. time to respond', value: confReady ? dashFmtHours(avgResp) : '…', delta: confReady && avgResp === null ? 'Starts once responses are time-stamped' : '' },
+    { label: 'Avg. time to respond', value: confReady ? dashFmtHours(avgResp) : '…', sub: confReady && avgResp !== null ? `Typical (median): ${dashFmtHours(dashMedianResp(conf))}` : '', delta: confReady && avgResp === null ? 'No responses in this period' : '', title: 'From the confirmation request to the provider confirming or reporting a conflict. A few slow replies pull the average up; the median is the typical reply.' },
     { label: 'Escalations', value: confReady ? conf.filter(c => c.escalated).length : '…', delta: confReady && prevOK ? `${prevConf.filter(c => c.escalated).length} last year` : (confReady ? noPrev : '') },
     { label: 'Cancellations', value: cancelled.length, delta: period.length ? `${dashPct(cancelled.length, period.length)}% of scheduled` + (prevOK ? ` · ${prevCancelled.length} last year` : '') : '' },
   ];
