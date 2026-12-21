@@ -4024,7 +4024,10 @@ function renderDashboard() {
       <div class="rot-title-row"><h1 class="rot-title">Leadership dashboard</h1><span class="rot-pill rot-pill-none">${escHtml(R.label)}</span></div>
       <div class="rot-sub">Read-only summary of the CE Calendar, confirmations and rotation. ${prevR ? 'Compared with the same dates last year.' : ''}${prevPartial ? ` Event history starts ${dashFmtY(earliest)}, so last year's numbers are partial.` : ''}</div>
     </div>
-    <div class="rot-actions"><button type="button" class="rot-btn" onclick="dashRefresh()"><i class="ti ti-refresh" aria-hidden="true"></i> Refresh</button></div>
+    <div class="rot-actions">
+      <button type="button" class="rot-btn" onclick="dashClinicSummary()" title="${DASH.clinic ? 'One page for this clinic' : 'One page per clinic'} — choose Save as PDF in the print dialog"><i class="ti ti-file-download" aria-hidden="true"></i> ${DASH.clinic ? 'Clinic summary (PDF)' : 'Clinic summaries (PDF)'}</button>
+      <button type="button" class="rot-btn" onclick="dashRefresh()"><i class="ti ti-refresh" aria-hidden="true"></i> Refresh</button>
+    </div>
   </div>
 
   <div class="dash-filters">
@@ -4123,6 +4126,123 @@ function renderDashboard() {
         : '<p class="dash-muted">No events held yet in this period.</p>'}
     </section>
   </div>`;
+}
+
+// ── CLINIC SUMMARY (12/21/26): one printable page per clinic, saved as PDF from the print dialog ──
+// Uses the dashboard's Period and Market filters. Clinic = providers whose CE_ClinicLocation is that clinic;
+// an event counts for the clinic when one of its providers is from there.
+function dashClinicSummaryHtml(clinic, R, today) {
+  const conf = DASH.conf || [];
+  const provs = PROVIDER_ROSTER.filter(p => p.location === clinic && p.participationLevel !== 'Inactive' &&
+    (!marketsOn() || !DASH.markets || !DASH.markets.size || DASH.markets.has(homeMarketOf(p))));
+  const emails = new Set(provs.map(p => p.email));
+  const mkOK = e => !marketsOn() || !DASH.markets || !DASH.markets.size || DASH.markets.has(eventMarketId(e));
+  const clinicEv = e => e.date && mkOK(e) && dashEmails(e).some(em => emails.has(em));
+  const evs = events.filter(e => clinicEv(e) && e.status !== 'Cancelled' && e.date >= R.from && e.date <= R.to);
+  const cancelled = events.filter(e => clinicEv(e) && e.status === 'Cancelled' && e.date >= R.from && e.date <= R.to).length;
+  const ids = new Set(evs.map(e => String(e.id)));
+  const cs = conf.filter(c => ids.has(c.eventId) && emails.has(c.email));
+  const confd = cs.filter(c => c.status === 'Confirmed').length;
+  const teamN = evs.filter(e => e.teamEvent === 'yes').length;
+  const involved = new Set(); evs.forEach(e => dashEmails(e).forEach(em => { if (emails.has(em)) involved.add(em); }));
+  const med = dashMedianResp(cs);
+
+  const rows = provs.map(p => {
+    const mine = evs.filter(e => dashEmails(e).includes(p.email));
+    const pc = cs.filter(c => c.email === p.email);
+    return {
+      name: p.name, tier: tierOn(p, today).label || '—',
+      events: mine.filter(e => e.teamEvent !== 'yes').length, team: mine.filter(e => e.teamEvent === 'yes').length,
+      weeks: ROTATION_ROWS.filter(r => r.email === p.email && r.weekStart >= mondayOf(R.from) && r.weekStart <= R.to).length,
+      conf: pc.length ? `${pc.filter(c => c.status === 'Confirmed').length} of ${pc.length}` : '—',
+      resp: dashFmtHours(dashMedianResp(pc)),
+    };
+  }).sort((a, b) => (b.events + b.team) - (a.events + a.team) || a.name.localeCompare(b.name));
+  const shown = rows.slice(0, 14);
+
+  const pCount = {};
+  evs.forEach(e => { if (e.partnerId) pCount[e.partnerId] = (pCount[e.partnerId] || 0) + 1; });
+  const partners = Object.entries(pCount).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+  const d30 = dAdd(today, 30);
+  const upcoming = events.filter(e => clinicEv(e) && e.status !== 'Cancelled' && e.date >= today && e.date <= d30)
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+  const confOf = (e, em) => { const c = conf.find(x => x.eventId === String(e.id) && x.email === em); return c ? c.status : ''; };
+
+  const kpi = (label, value, sub) => `<div class="k"><div class="kl">${label}</div><div class="kv">${value}</div>${sub ? `<div class="ks">${sub}</div>` : ''}</div>`;
+  const periodLabel = R.future ? `Today and upcoming (from ${dashFmtY(today)})` : `${dashFmtY(R.from)} – ${dashFmtY(R.to)}`;
+  return `
+  <section class="page">
+    <header>
+      <div><div class="brand">F.I.T. Muscle &amp; Joint Clinic · Community Engagement</div>
+      <h1>${escHtml(clinic)} — clinic summary</h1>
+      <div class="sub">${escHtml(periodLabel)}${marketsOn() && DASH.markets && DASH.markets.size < MARKETS.filter(m => m.active).length ? ' · ' + [...DASH.markets].map(marketName).map(escHtml).join(', ') : ''}</div></div>
+      <div class="gen">Generated ${dashFmtY(today)}</div>
+    </header>
+    <div class="kpis">
+      ${kpi('Events', evs.length, `${teamN} team event${teamN === 1 ? '' : 's'}${cancelled ? ` · ${cancelled} cancelled` : ''}`)}
+      ${kpi('Providers involved', `${involved.size} of ${provs.length}`, 'had at least one event')}
+      ${kpi('Confirmed', cs.length ? `${Math.round(confd / cs.length * 100)}%` : '—', cs.length ? `${confd} of ${cs.length} requests` : '')}
+      ${kpi('Typical response', dashFmtHours(med), 'median, request to reply')}
+      ${kpi('Partners', Object.keys(pCount).length, 'community partners and clinics')}
+    </div>
+    <h2>Providers</h2>
+    <table><thead><tr><th>Provider</th><th>Tier</th><th class="n">Events</th><th class="n">Team</th><th class="n">Rotation wks</th><th class="n">Confirmed</th><th class="n">Typical response</th></tr></thead><tbody>
+      ${shown.map(r => `<tr><td>${escHtml(r.name)}</td><td>${escHtml(r.tier)}</td><td class="n">${r.events}</td><td class="n">${r.team}</td><td class="n">${r.weeks}</td><td class="n">${r.conf}</td><td class="n">${r.resp}</td></tr>`).join('')}
+      ${rows.length > shown.length ? `<tr><td colspan="7" class="muted">+ ${rows.length - shown.length} more providers with fewer events</td></tr>` : ''}
+      ${!rows.length ? '<tr><td colspan="7" class="muted">No active providers at this clinic.</td></tr>' : ''}
+    </tbody></table>
+    <div class="two">
+      <div><h2>Top partners</h2>
+        ${partners.length ? `<table><thead><tr><th>Partner</th><th class="n">Events</th></tr></thead><tbody>${partners.map(([id, n]) => `<tr><td>${escHtml(partnerName(id) || '—')}</td><td class="n">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No events with a partner in this period.</p>'}
+      </div>
+      <div><h2>Coming up (next 30 days)</h2>
+        ${upcoming.length ? `<table><thead><tr><th>Date</th><th>Event</th><th>Providers</th></tr></thead><tbody>${upcoming.map(e => `<tr><td>${dashFmt(e.date)}</td><td>${escHtml(e.title || 'Event')}</td><td>${dashEmails(e).filter(em => emails.has(em)).map(em => { const p = provs.find(x => x.email === em); const st = confOf(e, em); return escHtml(p ? p.name.split(' ')[0] + ' ' + (p.name.split(' ').slice(-1)[0] || '').charAt(0) + '.' : em) + (st && st !== 'Confirmed' ? ` <span class="warn">(${escHtml(st.toLowerCase())})</span>` : ''); }).join(', ')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nothing booked for this clinic\'s providers in the next 30 days.</p>'}
+      </div>
+    </div>
+    <footer>Counts include events where at least one provider is from ${escHtml(clinic)}. Team events don't count toward a provider's allowance. Source: F.I.T. CE Calendar.</footer>
+  </section>`;
+}
+function dashClinicSummary() {
+  if (DASH.conf === null) { showToast('Still loading confirmations — try again in a moment'); dashLoadConfirmations(); return; }
+  const R = dashRange(), today = dashToday();
+  const clinics = DASH.clinic ? [DASH.clinic] : [...new Set(PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive').map(p => p.location).filter(Boolean))].sort();
+  if (!clinics.length) { showToast('No clinics found on the provider roster', 'error'); return; }
+  const title = DASH.clinic ? `CE clinic summary - ${DASH.clinic}` : 'CE clinic summaries';
+  const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escHtml(title)}</title><style>
+    @page { size: letter; margin: 0.45in; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0F172A; font-size: 10.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page { page-break-after: always; break-after: page; }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #C8102E; padding-bottom: 8px; margin-bottom: 10px; }
+    .brand { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8B0B1F; }
+    h1 { font-size: 20px; margin: 3px 0 2px; }
+    .sub, .gen { font-size: 10px; color: #475569; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+    .k { border: 1px solid #E2E8F0; border-radius: 6px; padding: 7px 8px; }
+    .kl { font-size: 9px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .04em; }
+    .kv { font-size: 18px; font-weight: 800; margin: 2px 0; }
+    .ks { font-size: 9px; color: #475569; }
+    h2 { font-size: 12px; margin: 10px 0 4px; color: #8B0B1F; }
+    table { width: 100%; border-collapse: collapse; font-size: inherit; }
+    th { text-align: left; font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; color: #475569; border-bottom: 1px solid #CBD5E1; padding: 3px 5px; }
+    td { padding: 3.5px 5px; border-bottom: 1px solid #EEF2F6; vertical-align: top; }
+    .n { text-align: right; white-space: nowrap; }
+    .two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; }
+    .muted { color: #64748B; }
+    .warn { color: #B45309; }
+    footer { margin-top: 10px; font-size: 8.5px; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 5px; }
+  </style></head><body>${clinics.map(c => dashClinicSummaryHtml(c, R, today)).join('')}</body></html>`;
+  // Print from a hidden frame: the browser's print dialog has "Save as PDF"
+  const old = document.getElementById('clinicPrintFrame'); if (old) old.remove();
+  const fr = document.createElement('iframe');
+  fr.id = 'clinicPrintFrame'; fr.setAttribute('aria-hidden', 'true');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(fr);
+  const w = fr.contentWindow;
+  w.document.open(); w.document.write(doc); w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 300);
 }
 
 function render() {
