@@ -755,6 +755,12 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .dash-kl { font-size: 12px; font-weight: 600; color: var(--text2); }
 .dash-kv { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
 .dash-kd { font-size: 12px; color: var(--text2); min-height: 16px; }
+.dash-ks { font-size: 12px; font-weight: 600; color: var(--text1); }
+.dash-plink { background: none; border: none; padding: 0; font: inherit; font-weight: 700; color: var(--text1); cursor: pointer; text-align: left; }
+.dash-plink:hover { color: var(--brand); text-decoration: underline; }
+.dash-provider { margin-bottom: 12px; border-color: var(--brand-mid); }
+.dash-provider p { font-size: 13px; margin: 0 0 6px; }
+.rot-card .dash-list { padding-left: 18px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 3px; }
 .dash-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .dash-row > .rot-card { min-width: 0; }
 .dash-wide { flex: 2 1 520px; } .dash-narrow { flex: 1 1 300px; } .dash-half { flex: 1 1 440px; }
@@ -1427,9 +1433,15 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   <div class="modal-body">
     <p style="font-size:14px;color:var(--text2);margin-bottom:1rem;">This will cancel the event and notify all assigned providers. This action cannot be undone.</p>
     <div class="form-group">
-      <label class="form-label">Cancellation reason <span class="required">*</span></label>
-      <textarea class="form-textarea" id="cancel-reason" placeholder="Please provide a reason for cancellation..." style="min-height:100px"></textarea>
-      <div class="form-hint" id="cancel-reason-error" style="color:#DC2626;display:none">A cancellation reason is required.</div>
+      <label class="form-label" for="cancel-reason-type">Cancellation reason <span class="required">*</span></label>
+      <select class="form-select" id="cancel-reason-type">
+        <option value="">Choose a reason…</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="cancel-reason">Note <span id="cancel-note-req" style="font-weight:400;opacity:.7">(optional)</span></label>
+      <textarea class="form-textarea" id="cancel-reason" placeholder="Anything the providers or the CE team should know" style="min-height:80px"></textarea>
+      <div class="form-hint" id="cancel-reason-error" style="color:#DC2626;display:none">Choose a reason. For "Other", add a note.</div>
     </div>
   </div>
   <div class="modal-foot" style="justify-content:flex-end">
@@ -3631,6 +3643,16 @@ window.addEventListener('beforeunload', e => { if (ROT.dirty) { e.preventDefault
 // ── LEADERSHIP DASHBOARD (built 12/19/26 — project doc ce-leadership-dashboard-design) ──
 // Read-only. Shown to CE leadership only (Krista, Winnie, Peyton, Jim). Uses the events already
 // loaded, the roster, the rotation, and CE Provider Confirmations (loaded when the tab opens).
+// Cancellation reasons (12/21/26, Krista: a fixed list so the dashboard groups them). Edit here to change the list.
+const CANCEL_REASONS = [
+  'Partner or venue cancelled',
+  'Weather',
+  'Low registration or attendance',
+  'No provider available',
+  'Rescheduled to a new date',
+  'Duplicate or entered in error',
+  'Other',
+];
 const DASHBOARD_EMAILS = [
   'krista@fitmjc.com', 'krista.schoutko@fitmjc.com',
   'winnie@fitmjc.com', 'winnie.wilson@fitmjc.com',
@@ -3638,7 +3660,7 @@ const DASHBOARD_EMAILS = [
   'jim@fitmjc.com', 'jim.heatherman@fitmjc.com',
 ];
 function canSeeDashboard() { return DASHBOARD_EMAILS.includes(String(currentUser.email || '').toLowerCase()); }
-const DASH = { period: 'ytd', from: '', to: '', markets: null, clinic: '', category: '', conf: null, confLoading: false, confError: false, partnersAll: false };
+const DASH = { period: 'ytd', from: '', to: '', markets: null, clinic: '', category: '', provider: '', conf: null, confLoading: false, confError: false, partnersAll: false };
 
 function dashToday() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }); }
 function dashFmt(d) { return d ? dParse(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—'; }
@@ -3676,13 +3698,20 @@ function dashEventMatches(e) {
   if (marketsOn() && DASH.markets && DASH.markets.size && !DASH.markets.has(eventMarketId(e))) return false;
   if (DASH.category && dashCatKey(e) !== DASH.category) return false;
   if (DASH.clinic && !dashClinics(e).includes(DASH.clinic)) return false;
+  if (DASH.provider && !dashEmails(e).includes(DASH.provider)) return false;
   return true;
 }
 function dashProviderMatches(p) {
   if (marketsOn() && DASH.markets && DASH.markets.size && !DASH.markets.has(homeMarketOf(p))) return false;
   if (DASH.clinic && p.location !== DASH.clinic) return false;
+  if (DASH.provider && p.email !== DASH.provider) return false;
   return true;
 }
+// Response time in hours: from the confirmation request (CE_ConfirmationSent, else the record's creation)
+// to the provider's answer (CE_RespondedAt, stamped by the confirm / conflict flows from 12/21/26 on).
+function dashRespHours(c) { if (!c.responded) return null; const h = (c.responded - (c.sent || c.created)) / 3600000; return h >= 0 ? h : null; }
+function dashAvgResp(cs) { const hs = cs.map(dashRespHours).filter(h => h !== null); return hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : null; }
+function dashFmtHours(h) { if (h === null) return '—'; if (h < 1) return '< 1 hr'; if (h < 48) return `${Math.round(h)} hr${Math.round(h) === 1 ? '' : 's'}`; return `${(h / 24).toFixed(1)} days`; }
 function dashOnTeam(e, m) {
   const em = String(e.ceTeamEmail || '').toLowerCase();
   if ((m.emails || []).some(x => em.includes(x))) return true;
@@ -3703,6 +3732,9 @@ async function dashLoadConfirmations() {
         status: f.CE_Confirmed?.Value || f.CE_Confirmed || 'Pending',
         reminders: Number(f.CE_ReminderCount) || 0,
         escalated: !!f.CE_EscalationSent,
+        sent: f.CE_ConfirmationSent ? Date.parse(f.CE_ConfirmationSent) : null,
+        created: it.createdDateTime ? Date.parse(it.createdDateTime) : null,
+        responded: f.CE_RespondedAt ? Date.parse(f.CE_RespondedAt) : null,
       };
     }).filter(c => c.eventId && c.status !== 'Removed');
   } catch (e) { console.warn('Dashboard: confirmations not loaded', e); DASH.conf = []; DASH.confError = true; }
@@ -3736,8 +3768,9 @@ function dashCsv(name, rows) {
 let DASH_LAST = {};   // tables of the last render, for the Excel downloads
 function dashDownload(which) {
   const R = dashRange(), tag = `${R.from}_to_${R.to === '9999-12-31' ? 'upcoming' : R.to}`;
+  if (which === 'events') dashCsv(`CE_Events_${(DASH_LAST.providerName || 'provider').replace(/[^A-Za-z0-9]+/g, '_')}_${tag}.csv`, [['Date', 'Event', 'Category', 'Partner', 'Market', 'Status', 'Response', 'Reminders', 'Response time'], ...DASH_LAST.providerEvents.map(r => [r.date, r.title, r.cat, r.partner, r.market, r.status, r.resp, r.reminders, r.rtime])]);
   if (which === 'partners') dashCsv(`CE_Partners_${tag}.csv`, [['Community partner', 'Type', 'Market', 'Events in period', 'Last event', 'Next event'], ...DASH_LAST.partners.map(p => [p.name, p.type, p.market, p.n, p.last, p.next])]);
-  if (which === 'providers') dashCsv(`CE_Provider_Participation_${tag}.csv`, [['Provider', 'Clinic', 'Market', 'Tier', 'Rotation weeks', 'Events', 'Team events', 'Confirmed', 'Status'], ...DASH_LAST.providers.map(p => [p.name, p.clinic, p.market, p.tier, p.weeks, p.events, p.team, p.rate, p.status])]);
+  if (which === 'providers') dashCsv(`CE_Provider_Participation_${tag}.csv`, [['Provider', 'Clinic', 'Market', 'Tier', 'Rotation weeks', 'Events', 'Team events', 'Confirmed', 'Avg. response', 'Status'], ...DASH_LAST.providers.map(p => [p.name, p.clinic, p.market, p.tier, p.weeks, p.events, p.team, p.rate, p.resp, p.status])]);
 }
 
 function renderDashboard() {
@@ -3770,32 +3803,56 @@ function renderDashboard() {
   const noPrev = prevR ? 'No data for last year yet' : '';
   const dCount = (cur, prev) => !prevOK ? noPrev : (!prev ? (cur ? 'None in the same period last year' : '') : `${cur - prev >= 0 ? '+' : ''}${Math.round((cur - prev) / prev * 100)}% vs last year (${prev})`);
   const dRate = (cur, prev) => !prevOK || cur === null || prev === null ? noPrev : `${cur - prev >= 0 ? '+' : ''}${cur - prev} pts vs last year`;
-  const partnerSet = new Set(live.map(e => e.partnerId).filter(Boolean));
-  const prevPartnerSet = prevOK ? new Set(prevLive.map(e => e.partnerId).filter(Boolean)) : null;
+  // New partners: partners whose first-ever event (not cancelled) falls in the period
+  const firstEvent = {};
+  events.forEach(e => { if (e.partnerId && e.date && e.status !== 'Cancelled' && (!firstEvent[e.partnerId] || e.date < firstEvent[e.partnerId])) firstEvent[e.partnerId] = e.date; });
+  const newPartners = r => new Set(all.filter(e => e.partnerId && e.status !== 'Cancelled' && inR(e, r) && firstEvent[e.partnerId] === e.date).map(e => e.partnerId)).size;
+  const rateTxt = cs => { const n = confirmedOf(cs).length; return cs.length ? `${n} of ${cs.length} requests` : ''; };
+  const avgResp = dashAvgResp(conf);
   const kpis = [
     { label: R.future ? 'Events booked' : 'Events', value: live.length, delta: dCount(live.length, prevLive && prevLive.length) },
-    { label: 'Partners reached', value: partnerSet.size, delta: dCount(partnerSet.size, prevPartnerSet && prevPartnerSet.size) },
-    { label: 'Confirmation rate', value: confReady ? (rate(conf) === null ? '—' : rate(conf) + '%') : '…', delta: confReady ? dRate(rate(conf), prevConf && rate(prevConf)) : '' },
-    { label: 'Confirmed before any reminder', value: confReady ? (noReminder(conf) === null ? '—' : noReminder(conf) + '%') : '…', delta: confReady ? dRate(noReminder(conf), prevConf && noReminder(prevConf)) : '' },
+    { label: 'New partners', value: newPartners(R), delta: dCount(newPartners(R), prevOK ? newPartners(prevR) : null), title: "Partners whose first event with F.I.T. falls in this period" },
+    { label: 'Confirmed by providers', value: confReady ? (rate(conf) === null ? '—' : rate(conf) + '%') : '…', sub: confReady ? rateTxt(conf) : '', delta: confReady ? dRate(rate(conf), prevConf && rate(prevConf)) : '' },
+    { label: 'Confirmed before any reminder', value: confReady ? (noReminder(conf) === null ? '—' : noReminder(conf) + '%') : '…', sub: confReady && confirmedOf(conf).length ? `${confirmedOf(conf).filter(c => !c.reminders && !c.escalated).length} of ${confirmedOf(conf).length} confirmed` : '', delta: confReady ? dRate(noReminder(conf), prevConf && noReminder(prevConf)) : '' },
+    { label: 'Avg. time to respond', value: confReady ? dashFmtHours(avgResp) : '…', delta: confReady && avgResp === null ? 'Starts once responses are time-stamped' : '' },
     { label: 'Escalations', value: confReady ? conf.filter(c => c.escalated).length : '…', delta: confReady && prevOK ? `${prevConf.filter(c => c.escalated).length} last year` : (confReady ? noPrev : '') },
     { label: 'Cancellations', value: cancelled.length, delta: period.length ? `${dashPct(cancelled.length, period.length)}% of scheduled` + (prevOK ? ` · ${prevCancelled.length} last year` : '') : '' },
   ];
 
-  // Events by month (the period's year, vs the year before)
-  const yr = Number((R.future ? today : R.from).slice(0, 4));
-  const byMonth = y => { const a = Array(12).fill(0); all.forEach(e => { if (e.status !== 'Cancelled' && Number(e.date.slice(0, 4)) === y) a[Number(e.date.slice(5, 7)) - 1]++; }); return a; };
-  const cur = byMonth(yr), prev = earliest <= `${yr - 1}-12-31` ? byMonth(yr - 1) : null;
-  const maxM = Math.max(1, ...cur, ...(prev || [0]));
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthBars = MON.map((lab, i) => `
-    <div class="dash-mcol" title="${lab} ${yr}: ${cur[i]}${prev ? ` · ${yr - 1}: ${prev[i]}` : ''}">
-      <div class="dash-mval">${cur[i] || ''}</div>
+  // Events over time: follows the period (weeks up to ~2 months, otherwise months), vs the same dates last year
+  const liveAllF = all.filter(e => e.status !== 'Cancelled');
+  let cFrom = R.from, cTo = R.to;
+  if (R.future) { cFrom = today; cTo = liveAllF.filter(e => e.date >= today).map(e => e.date).sort().pop() || dAdd(today, 30); }
+  const byWeek = dDiff(cFrom, cTo) + 1 <= 62;
+  const buckets = [];
+  if (byWeek) {
+    for (let mon = mondayOf(cFrom); mon <= cTo; mon = dAdd(mon, 7)) buckets.push({ from: mon < cFrom ? cFrom : mon, to: dAdd(mon, 6) > cTo ? cTo : dAdd(mon, 6), label: dashFmt(mon) });
+  } else {
+    let y = Number(cFrom.slice(0, 4)), m = Number(cFrom.slice(5, 7));
+    const ey = Number(cTo.slice(0, 4)), em = Number(cTo.slice(5, 7));
+    const multiYear = y !== ey;
+    const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    while (y < ey || (y === ey && m <= em)) {
+      const mf = `${y}-${String(m).padStart(2, '0')}-01`, mt = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
+      buckets.push({ from: mf < cFrom ? cFrom : mf, to: mt > cTo ? cTo : mt, label: MONS[m - 1] + (multiYear ? ` ’${String(y).slice(2)}` : '') });
+      if (++m > 12) { m = 1; y++; }
+    }
+    while (buckets.length > 24) buckets.shift();
+  }
+  const countIn = (f, t) => liveAllF.filter(e => e.date >= f && e.date <= t).length;
+  const curB = buckets.map(b => countIn(b.from, b.to));
+  const showPrev = prevOK || (R.future && earliest <= dashShiftYear(cFrom));
+  const prevB = showPrev ? buckets.map(b => countIn(dashShiftYear(b.from), dashShiftYear(b.to))) : null;
+  const maxM = Math.max(1, ...curB, ...(prevB || [0]));
+  const monthBars = buckets.map((b, i) => `
+    <div class="dash-mcol" title="${b.label}: ${curB[i]}${prevB ? ` · last year: ${prevB[i]}` : ''}">
+      <div class="dash-mval">${curB[i] || ''}</div>
       <div class="dash-mbars">
-        <div class="dash-bar cur" style="height:${Math.round(cur[i] / maxM * 140)}px"></div>
-        ${prev ? `<div class="dash-bar prev" style="height:${Math.round(prev[i] / maxM * 140)}px"></div>` : ''}
+        <div class="dash-bar cur" style="height:${Math.round(curB[i] / maxM * 140)}px"></div>
+        ${prevB ? `<div class="dash-bar prev" style="height:${Math.round(prevB[i] / maxM * 140)}px"></div>` : ''}
       </div>
     </div>`).join('');
-  const monthLabels = MON.map(lab => `<div class="dash-mlab">${lab}</div>`).join('');
+  const monthLabels = buckets.map(b => `<div class="dash-mlab">${b.label}</div>`).join('');
 
   // Mix and clinics
   const mixKeys = [['Community Event', 'Community events', 'var(--brand)'], ['Physician Meeting', 'Physician events', 'var(--conf-bd)'], ['team', 'Team events', 'var(--ce-purple)']];
@@ -3886,13 +3943,19 @@ function renderDashboard() {
       weeks: ROTATION_ROWS.filter(r => r.email === p.email && r.weekStart >= rotMonFrom && r.weekStart <= rotTo).length,
       events: mine.filter(e => e.teamEvent !== 'yes').length, team: mine.filter(e => e.teamEvent === 'yes').length,
       rate: confReady && myConf.length ? `${confirmedOf(myConf).length} of ${myConf.length}` : '—', status,
+      resp: confReady ? dashFmtHours(dashAvgResp(myConf)) : '…', email: p.email,
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const statusTone = { 'Over allowance': 'red', 'On leave': 'blue', 'Team only': 'purple', 'Under allowance': 'amber', 'At allowance': 'green', 'On rotation': 'green', 'No hire date': 'gray' };
 
   // Cancellations and follow-through
   const reasons = {};
-  cancelled.forEach(e => { const r = (e.cancelReason || '').trim() || 'No reason recorded'; reasons[r] = (reasons[r] || 0) + 1; });
+  // Grouped by the reason from the list; older free-text reasons that don't match the list show as "Other (before the list)"
+  cancelled.forEach(e => {
+    const raw = (e.cancelReason || '').trim(); const head = raw.split(' — ')[0];
+    const r = !raw ? 'No reason recorded' : CANCEL_REASONS.includes(head) ? head : 'Other (before the list)';
+    reasons[r] = (reasons[r] || 0) + 1;
+  });
   const reasonRows = Object.entries(reasons).sort((a, b) => b[1] - a[1]);
   const maxR = Math.max(1, ...reasonRows.map(r => r[1]));
   const held = live.filter(e => e.date < today);
@@ -3903,7 +3966,46 @@ function renderDashboard() {
     ['Social photo captured', held.filter(e => yes(e.photo)).length],
   ];
 
-  DASH_LAST = { partners: partners.map(p => ({ ...p, last: p.last ? dashFmtY(p.last) : '', next: p.next ? dashFmtY(p.next) : '' })), providers };
+  // One provider selected: their events in the period and how the allowance is worked out
+  let providerCard = '';
+  DASH_LAST.providerEvents = [];
+  if (DASH.provider) {
+    const p = PROVIDER_ROSTER.find(x => x.email === DASH.provider);
+    const mineAll = period.slice().sort((a, b) => b.date.localeCompare(a.date));
+    const cFor = e => (DASH.conf || []).find(c => c.eventId === String(e.id) && c.email === DASH.provider);
+    const rows = mineAll.map(e => { const c = cFor(e); return {
+      id: e.id, date: dashFmtY(e.date), title: e.title || 'Event', cat: e.teamEvent === 'yes' ? 'Team event' : catLabel(e.category),
+      partner: partnerName(e.partnerId) || '', market: marketsOn() ? marketName(eventMarketId(e)) : '', status: e.status === 'Cancelled' ? 'Cancelled' : (e.date < today ? 'Held' : 'Upcoming'),
+      resp: c ? c.status : (confReady ? 'No request' : '…'), reminders: c ? c.reminders : '', rtime: c ? dashFmtHours(dashRespHours(c)) : '' }; });
+    DASH_LAST.providerEvents = rows; DASH_LAST.providerName = p ? p.name : DASH.provider;
+    let allowance = '';
+    if (p) {
+      const t = tierOn(p, today);
+      const basis = p.hireDate ? `Track ${trackOf(p)} · hired ${dashFmtY(p.hireDate)} · ${p.marketYears || 0} market years${p.participationLevel ? ' · ' + escHtml(p.participationLevel) : ''}` : 'No hire date on CE Providers';
+      if (t.kind === 'events') {
+        const [ty, tm] = today.split('-').map(Number), q = Math.floor((tm - 1) / 3);
+        const counted = events.filter(ev => ev.status !== 'Cancelled' && ev.teamEvent !== 'yes' && ev.date && dashEmails(ev).includes(p.email)).filter(ev => {
+          const [ey, em] = ev.date.split('-').map(Number);
+          return ey === ty && (t.per === 'quarter' ? Math.floor((em - 1) / 3) === q : em === tm);
+        }).sort((a, b) => a.date.localeCompare(b.date));
+        allowance = `<p><strong>Allowance:</strong> ${escHtml(t.label)} — ${counted.length} of ${t.n} used this ${t.per}. <span class="dash-muted">${basis}</span></p>
+          ${counted.length ? `<p class="dash-muted" style="margin:4px 0">Counted (not cancelled, not marked Team event):</p><ul class="dash-list">${counted.map(ev => `<li><a href="#" onclick="openDetailModal('${ev.id}');return false;">${escHtml(ev.title || 'Event')}</a> <span class="dash-muted">${dashFmt(ev.date)} · ${escHtml(catLabel(ev.category))}</span></li>`).join('')}</ul>` : ''}`;
+      } else {
+        allowance = `<p><strong>Tier:</strong> ${escHtml(t.label || '—')}. <span class="dash-muted">${basis}</span></p>`;
+      }
+    }
+    providerCard = `
+  <section class="rot-card dash-provider">
+    <div class="dash-h"><h2>${escHtml(p ? p.name : DASH.provider)} — events in this period</h2>
+      <div style="display:flex;gap:14px"><button type="button" class="dash-link" onclick="dashDownload('events')">Download for Excel</button><button type="button" class="dash-link" onclick="dashSet('provider','')">Show all providers</button></div></div>
+    ${allowance}
+    ${rows.length ? `<div class="dash-scroll tall"><table class="dash-table"><thead><tr><th>Date</th><th>Event</th><th>Category</th><th>Partner</th>${marketsOn() ? '<th>Market</th>' : ''}<th>Status</th><th>Response</th><th>Reminders</th><th>Response time</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${r.date}</td><td><a href="#" onclick="openDetailModal('${r.id}');return false;">${escHtml(r.title)}</a></td><td>${escHtml(r.cat)}</td><td>${escHtml(r.partner)}</td>${marketsOn() ? `<td>${escHtml(r.market)}</td>` : ''}<td>${r.status}</td><td>${escHtml(r.resp)}</td><td>${r.reminders}</td><td>${r.rtime}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="dash-muted">No events for this provider in this period.</p>'}
+  </section>`;
+  }
+
+  DASH_LAST = { ...DASH_LAST, partners: partners.map(p => ({ ...p, last: p.last ? dashFmtY(p.last) : '', next: p.next ? dashFmtY(p.next) : '' })), providers };
 
   // ── Markup ──
   const clinicsList = [...new Set(PROVIDER_ROSTER.map(p => p.location).filter(Boolean))].sort();
@@ -3929,6 +4031,7 @@ function renderDashboard() {
     <label class="dash-f">To<input type="date" value="${DASH.to}" onchange="dashSet('to', this.value)"></label>` : ''}
     ${marketsOn() ? `<div class="dash-f">Market<div class="dash-chips" role="group" aria-label="Markets">${marketChips}</div></div>` : ''}
     <label class="dash-f">Clinic<select onchange="dashSet('clinic', this.value)"><option value="">All clinics</option>${clinicsList.map(c => `<option${sel(c, DASH.clinic)}>${escHtml(c)}</option>`).join('')}</select></label>
+    <label class="dash-f">Provider<select onchange="dashSet('provider', this.value)"><option value="">All providers</option>${PROVIDER_ROSTER.filter(p => p.participationLevel !== 'Inactive' || p.email === DASH.provider).slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.email}"${sel(p.email, DASH.provider)}>${escHtml(p.name)}</option>`).join('')}</select></label>
     <label class="dash-f">Category<select onchange="dashSet('category', this.value)">
       <option value="">All categories</option>
       <option value="Community Event"${sel('Community Event', DASH.category)}>Community events</option>
@@ -3938,17 +4041,18 @@ function renderDashboard() {
   </div>
   ${DASH.confError ? `<div class="dash-warn">Couldn't load provider confirmations, so the response numbers are missing. Click Refresh to try again.</div>` : ''}
 
+  ${providerCard}
   <section class="dash-kpis" aria-label="Key numbers">
-    ${kpis.map(k => `<div class="dash-kpi"><div class="dash-kl">${k.label}</div><div class="dash-kv">${k.value}</div><div class="dash-kd">${escHtml(k.delta || '')}</div></div>`).join('')}
+    ${kpis.map(k => `<div class="dash-kpi"${k.title ? ` title="${escHtml(k.title)}"` : ''}><div class="dash-kl">${k.label}</div><div class="dash-kv">${k.value}</div>${k.sub ? `<div class="dash-ks">${escHtml(k.sub)}</div>` : ''}<div class="dash-kd">${escHtml(k.delta || '')}</div></div>`).join('')}
   </section>
 
   <div class="dash-row">
     <section class="rot-card dash-wide">
-      <div class="dash-h"><h2>Events by month — ${yr}</h2>
-        <div class="dash-legend"><span><i style="background:var(--brand)"></i>${yr}</span>${prev ? `<span><i style="background:var(--border2)"></i>${yr - 1}</span>` : ''}</div></div>
+      <div class="dash-h"><h2>Events by ${byWeek ? 'week' : 'month'} — ${escHtml(R.label)}</h2>
+        <div class="dash-legend"><span><i style="background:var(--brand)"></i>This period</span>${prevB ? `<span><i style="background:var(--border2)"></i>Same dates last year</span>` : ''}</div></div>
       <div class="dash-months">${monthBars}</div>
       <div class="dash-mlabs">${monthLabels}</div>
-      <p class="dash-muted">Held and scheduled events, cancellations excluded. Filters apply; the period doesn't.${prev ? '' : ` No ${yr - 1} events to compare with yet.`}</p>
+      <p class="dash-muted">Held and scheduled events, cancellations excluded.${byWeek ? ' Monday–Sunday weeks.' : ''}${prevB ? '' : ' No events from last year to compare with yet.'}</p>
     </section>
     <section class="rot-card dash-narrow">
       <h2>Event mix</h2>
@@ -3997,8 +4101,8 @@ function renderDashboard() {
   <section class="rot-card">
     <div class="dash-h"><h2>Provider participation</h2><button type="button" class="dash-link" onclick="dashDownload('providers')">Download for Excel</button></div>
     <p class="dash-muted" style="margin-top:0">Events and rotation weeks in the period against each provider's tier today. Team events never count toward the allowance. Status is for the current month or quarter.</p>
-    <div class="dash-scroll tall"><table class="dash-table"><thead><tr><th>Provider</th><th>Clinic</th>${marketsOn() ? '<th>Market</th>' : ''}<th>Tier</th><th>Rotation weeks</th><th>Events</th><th>Team events</th><th>Confirmed</th><th>Status</th></tr></thead><tbody>
-      ${providers.map(p => `<tr><td><strong>${escHtml(p.name)}</strong></td><td>${escHtml(p.clinic)}</td>${marketsOn() ? `<td>${escHtml(p.market)}</td>` : ''}<td>${escHtml(p.tier)}</td><td>${p.weeks}</td><td>${p.events}</td><td>${p.team}</td><td>${p.rate}</td><td><span class="dash-status ${statusTone[p.status] || 'gray'}">${p.status}</span></td></tr>`).join('')}
+    <div class="dash-scroll tall"><table class="dash-table"><thead><tr><th>Provider</th><th>Clinic</th>${marketsOn() ? '<th>Market</th>' : ''}<th>Tier</th><th>Rotation weeks</th><th>Events</th><th>Team events</th><th>Confirmed</th><th>Avg. response</th><th>Status</th></tr></thead><tbody>
+      ${providers.map(p => `<tr><td><button type="button" class="dash-plink" onclick="dashSet('provider','${p.email}')" title="Show ${escHtml(p.name)}'s events">${escHtml(p.name)}</button></td><td>${escHtml(p.clinic)}</td>${marketsOn() ? `<td>${escHtml(p.market)}</td>` : ''}<td>${escHtml(p.tier)}</td><td>${p.weeks}</td><td>${p.events}</td><td>${p.team}</td><td>${p.rate}</td><td>${p.resp}</td><td><span class="dash-status ${statusTone[p.status] || 'gray'}">${p.status}</span></td></tr>`).join('')}
     </tbody></table></div>
   </section>
 
@@ -4007,7 +4111,7 @@ function renderDashboard() {
       <h2>Cancellations</h2>
       ${cancelled.length ? `<p class="dash-muted" style="margin-top:0">${cancelled.length} of ${period.length} scheduled events (${dashPct(cancelled.length, period.length)}%).</p>
         ${reasonRows.map(([r, n]) => `<div class="dash-barrow wide"><span>${escHtml(r)}</span>${bar(n, maxR, 'var(--sched-bd)')}<strong>${n}</strong></div>`).join('')}
-        <p class="dash-muted">Reasons are only recorded for events cancelled since the cancel step started asking for one.</p>` : '<p class="dash-muted">No cancellations in this period.</p>'}
+        <p class="dash-muted">Reasons come from the list in the Cancel step (from Dec 21, 2026). Older typed reasons show as "Other (before the list)".</p>` : '<p class="dash-muted">No cancellations in this period.</p>'}
     </section>
     <section class="rot-card dash-half">
       <h2>Event follow-through</h2>
@@ -4823,15 +4927,22 @@ async function saveEvent() {
   function openCancelModal() {
   document.getElementById('cancel-reason').value = '';
   document.getElementById('cancel-reason-error').style.display = 'none';
+  const rt = document.getElementById('cancel-reason-type');
+  rt.innerHTML = '<option value="">Choose a reason…</option>' + CANCEL_REASONS.map(r => `<option>${escHtml(r)}</option>`).join('');
+  rt.onchange = () => { document.getElementById('cancel-note-req').textContent = rt.value === 'Other' ? '(required for Other)' : '(optional)'; };
+  document.getElementById('cancel-note-req').textContent = '(optional)';
   openModal('cancelModal');
 }
 
 async function confirmCancelEvent() {
-  const reason = document.getElementById('cancel-reason').value.trim();
-  if (!reason) {
+  // Reason from the list (consistent for the dashboard), plus an optional note: "Weather — storms forecast"
+  const rtype = document.getElementById('cancel-reason-type').value;
+  const note = document.getElementById('cancel-reason').value.trim();
+  if (!rtype || (rtype === 'Other' && !note)) {
     document.getElementById('cancel-reason-error').style.display = 'block';
     return;
   }
+  const reason = note ? `${rtype} — ${note}` : rtype;
   const btn = document.getElementById('cancel-confirm-btn');
   btn.disabled = true;
   btn.textContent = 'Cancelling...';
@@ -4842,7 +4953,7 @@ async function confirmCancelEvent() {
       CE_CancellationReason: reason
     });
     const idx = events.findIndex(e => e.id === detailEventId);
-    if (idx >= 0) events[idx].status = 'Cancelled';
+    if (idx >= 0) { events[idx].status = 'Cancelled'; events[idx].cancelReason = reason; }
     closeModal('cancelModal');
     closeModal('detailModal');
     showToast('Event cancelled ✓', '');
