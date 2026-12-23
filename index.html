@@ -86,6 +86,9 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .nav-tool-name { font-size: 13px; font-weight: 600; color: #fff; letter-spacing: .02em; }
 .nav-tool-sub { font-size: 11px; color: #888; margin-top: 1px; }
 .nav-center { display: flex; align-items: center; gap: 8px; }
+.nav-today-btn { background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 6px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: 4px; }
+.nav-today-btn:hover { background: rgba(255,255,255,.12); }
+.mob-today-btn { background: none; border: 1px solid var(--border2); border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text1); padding: 4px 10px; margin-right: 4px; }
 .nav-month-btn {
   background: none; border: 1px solid #333; border-radius: var(--radius-sm);
   padding: 4px 8px; color: #aaa; font-size: 13px; line-height: 1;
@@ -187,6 +190,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .pool-col:hover { background: #F1F5F9; }
 .pool-col-names {
   font-size: 9px; color: #475569; line-height: 1.7; font-weight: 500;
+  max-height: 92px; overflow-y: auto; white-space: pre-line; padding-right: 2px;
 }
 .pool-col-count {
   font-size: 9px; color: var(--brand); font-weight: 700; margin-bottom: 3px;
@@ -196,6 +200,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   background: var(--surface); border: 1px solid var(--border2);
   border-radius: var(--radius-md); box-shadow: var(--shadow-md);
   padding: 10px 12px; min-width: 160px; max-width: 220px;
+  max-height: 60vh; overflow-y: auto;
 }
 .pool-col:hover .pool-popup { display: block; }
 .pool-popup-title {
@@ -223,6 +228,21 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .ev-chip.s-Completed { background: var(--comp-bg); border-left-color: var(--comp-bd); color: var(--comp-tx); }
 .ev-chip.s-Cancelled { background: #F1F5F9; border-left-color: #CBD5E1; color: #475569; }
 .more-chip { font-size: 9px; color: var(--text3); padding: 1px 4px; cursor: pointer; }
+.day-cell { cursor: pointer; }
+.day-cell:hover .day-num-inner { box-shadow: 0 0 0 2px var(--brand-mid); border-radius: 50%; }
+.week-hdr { cursor: pointer; }
+.week-hdr:hover .week-hdr-num { color: var(--brand); }
+.day-ev { display: flex; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border2); border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 8px; cursor: pointer; font: inherit; color: var(--text1); }
+.day-ev:hover { border-color: var(--brand-mid); }
+.day-ev.s-Confirmed { border-left-color: var(--conf-bd); } .day-ev.s-Scheduled { border-left-color: var(--sched-bd); }
+.day-ev.s-Completed { border-left-color: var(--comp-bd); } .day-ev.s-Cancelled { border-left-color: var(--text3); opacity: .7; }
+.day-ev-time { flex: none; width: 64px; font-size: 12px; font-weight: 600; color: var(--text2); }
+.day-ev-main { display: flex; flex-direction: column; gap: 2px; font-size: 13px; min-width: 0; }
+.day-ev-sub { font-size: 12px; color: var(--text2); }
+.day-empty { font-size: 13px; color: var(--text2); }
+.day-pool { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.day-pool-title { font-size: 11px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+.day-pool-names { font-size: 12px; color: var(--text1); line-height: 1.7; max-height: 140px; overflow-y: auto; }
 .more-chip:hover { color: var(--brand); }
 
 /* ── LIST VIEW ──────────────────────────────────────────── */
@@ -975,6 +995,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
         <div class="mob-strip-hdr">
           <span class="mob-strip-title" id="mobStripTitle">June 2026</span>
           <div class="mob-strip-nav">
+            <button class="mob-today-btn" onclick="mobGoToday()">Today</button>
             <button onclick="mobChangeMonth(-1)" aria-label="Previous month"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
             <button onclick="mobChangeMonth(1)" aria-label="Next month"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
           </div>
@@ -1074,6 +1095,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
       <button class="nav-month-btn" onclick="changeMonth(-1)"><i class="ti ti-chevron-left"></i></button>
       <div class="nav-month-label" id="monthLabel">June 2026</div>
       <button class="nav-month-btn" onclick="changeMonth(1)"><i class="ti ti-chevron-right"></i></button>
+      <button class="nav-today-btn" onclick="goToday()">Today</button>
     </div>
     <div class="nav-right">
       <div class="view-toggle">
@@ -1374,13 +1396,14 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
       <div class="form-label">Coordinator checklist</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input autocomplete="off" type="checkbox" id="f-followup" style="width:15px;height:15px;accent-color:var(--brand)"> Event coordinator sent
+          <input autocomplete="off" type="checkbox" id="f-followup" style="width:15px;height:15px;accent-color:var(--brand)"> Confirmation email to coordinator
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+          Social photo captured
+          <select id="f-photo" class="form-select" style="width:auto;padding:4px 8px;font-size:13px"><option value="">—</option><option value="Yes">Yes</option><option value="No">No</option><option value="NA">N/A</option></select>
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input autocomplete="off" type="checkbox" id="f-photo" style="width:15px;height:15px;accent-color:var(--brand)"> Social photo captured
-        </label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input autocomplete="off" type="checkbox" id="f-weekcoord" style="width:15px;height:15px;accent-color:var(--brand)"> Week of email to coordinator sent
+          <input autocomplete="off" type="checkbox" id="f-weekcoord" style="width:15px;height:15px;accent-color:var(--brand)"> Follow up email to coordinator
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
           <input autocomplete="off" type="checkbox" id="f-teamEvent" style="width:15px;height:15px;accent-color:var(--brand)"> Team event
@@ -1422,6 +1445,24 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   </div>
 </div>
 </div>
+<div class="modal-bg" id="dayModal">
+<div class="modal" style="max-width:520px">
+  <div class="modal-head">
+    <div class="modal-head-top">
+      <div class="modal-title" id="day-title">Day</div>
+      <button class="modal-close" onclick="closeModal('dayModal')" aria-label="Close"><i class="ti ti-x"></i></button>
+    </div>
+  </div>
+  <div class="modal-body" id="day-body"></div>
+  <div class="modal-foot" style="justify-content:flex-end">
+    <div class="foot-btns">
+      <button class="btn-ghost" onclick="closeModal('dayModal')">Close</button>
+      <button class="btn-primary" id="day-new-btn" onclick="dayModalNewEvent()"><i class="ti ti-plus" aria-hidden="true"></i> New event on this day</button>
+    </div>
+  </div>
+</div>
+</div>
+
 <div class="modal-bg" id="cancelModal">
 <div class="modal" style="max-width:480px">
   <div class="modal-head">
@@ -2539,6 +2580,7 @@ function spItemToEvent(item) {
     })(),
     notes,
     schedBy:   f.EventScheduledBy || '',
+    createdAt: item.createdDateTime ? new Date(item.createdDateTime).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) : '',
     arrivalTime: f.CE_ArrivalTime || '',
     endTime:     f.CE_EndTime     || '',
     duration:    f.CE_ExpectedDuration || '',
@@ -2677,6 +2719,7 @@ async function resolveUserEmail(nameOrEmail) {
 function eventToSpFields(formData) {
   const choiceVal = (checked, trueVal) => checked ? trueVal : null;
 
+
   // Combine venue name + street address into the single Address SP field
   // Format: "Venue Name | Street Address" — split on read
   const locationParts = [formData.location, formData.address].filter(Boolean);
@@ -2696,7 +2739,7 @@ function eventToSpFields(formData) {
     Otherdetails:            formData.notes        || '',
     EventScheduledBy:        formData.schedBy      || '',
     Followupemailsent:       choiceVal(formData.followup,   'yes'),
-    SocialPhotoCaptured:     choiceVal(formData.photo,      'yes'),
+    SocialPhotoCaptured:     formData.photo || null,   // Yes / No / NA (the column's choices)
     CE_IsTeamEvent:          formData.teamEvent || false,
     CE_WeekOfCoordinatorSent: formData.weekCoord
       ? (formData.weekCoordDate || new Date().toISOString())
@@ -2855,6 +2898,8 @@ function ctTime(raw, tbdLabel = 'Time TBD') {
   if (isTimeTBD(raw)) return tbdLabel;
   return new Date(raw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'});
 }
+// Social photo captured: Yes / No / N/A (older events stored 'yes')
+function photoVal(v) { const t = String(v || '').trim().toLowerCase(); return t === 'yes' ? 'Yes' : t === 'no' ? 'No' : (t === 'na' || t === 'n/a') ? 'N/A' : ''; }
 // Category labels: the stored SharePoint value stays 'Physician Meeting'; the CE team calls it Physician Event (12/14/26)
 function catLabel(c) { return c === 'Physician Meeting' ? 'Physician Event' : (c || 'Community Event'); }
 function localYmd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
@@ -3890,6 +3935,24 @@ function renderDashboard() {
     return { name: m.name, counts, total: counts.reduce((a, b) => a + b, 0) };
   });
 
+  // Scheduled by (12/23/26): who booked events. "Booked in period" = event created in the period;
+  // "Taking place" = event date in the period. Names grouped ignoring case/spacing; a first name alone joins the CE team member it matches.
+  const schedKey = raw => {
+    const n = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!n) return 'Not recorded';
+    const m = CE_TEAM_MEMBERS.find(t => t.name.toLowerCase() === n.toLowerCase() || t.name.split(' ')[0].toLowerCase() === n.toLowerCase() || (t.emails || []).includes(n.toLowerCase()));
+    return m ? m.name : n.replace(/\b\w/g, c => c.toUpperCase());
+  };
+  const schedRows = {};
+  const bookedR = R.future ? { from: '0000-01-01', to: '9999-12-31' } : R;
+  all.forEach(e => {
+    const k = schedKey(e.schedBy);
+    const row = schedRows[k] = schedRows[k] || { name: k, booked: 0, taking: 0, cancelled: 0 };
+    if (e.createdAt && e.createdAt >= bookedR.from && e.createdAt <= bookedR.to && (!R.future || e.date >= today)) row.booked++;
+    if (inR(e, R)) { if (e.status === 'Cancelled') row.cancelled++; else row.taking++; }
+  });
+  const sched = Object.values(schedRows).filter(r => r.booked || r.taking || r.cancelled).sort((a, b) => b.booked - a.booked || b.taking - a.taking || a.name.localeCompare(b.name));
+
   // How providers respond
   const funnel = [
     ['Confirmed before any reminder', conf.filter(c => c.status === 'Confirmed' && !c.reminders && !c.escalated).length, 'var(--comp-bd)'],
@@ -3963,10 +4026,11 @@ function renderDashboard() {
   const maxR = Math.max(1, ...reasonRows.map(r => r[1]));
   const held = live.filter(e => e.date < today);
   const yes = v => String(v || '').toLowerCase() === 'yes';
+  const photoBase = held.filter(e => photoVal(e.photo) !== 'N/A');
   const follow = [
-    ['Event coordinator sent', held.filter(e => yes(e.followup)).length],
-    ['Week of email to coordinator sent', held.filter(e => yes(e.weekCoord)).length],
-    ['Social photo captured', held.filter(e => yes(e.photo)).length],
+    ['Confirmation email to coordinator', held.filter(e => yes(e.followup)).length, held.length],
+    ['Follow up email to coordinator', held.filter(e => yes(e.weekCoord)).length, held.length],
+    ['Social photo captured', photoBase.filter(e => photoVal(e.photo) === 'Yes').length, photoBase.length, held.length - photoBase.length],
   ];
 
   // One provider selected: their events in the period and how the allowance is worked out
@@ -4088,6 +4152,14 @@ function renderDashboard() {
     </section>
   </div>
 
+  <section class="rot-card" style="margin-bottom:12px">
+    <h2>Scheduled by</h2>
+    <p class="dash-muted" style="margin-top:0">Who booked events, from Scheduled by on each event. <strong>Booked</strong> counts events created ${R.future ? 'for upcoming dates' : 'during this period'} (whenever they take place); <strong>Taking place</strong> counts events dated in this period.</p>
+    ${sched.length ? `<div class="dash-scroll"><table class="dash-table"><thead><tr><th>Scheduled by</th><th>Booked</th><th>Taking place</th><th>Cancelled</th></tr></thead><tbody>
+      ${sched.map(r => `<tr><td><strong>${escHtml(r.name)}</strong></td><td>${r.booked}</td><td>${r.taking}</td><td>${r.cancelled || '—'}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="dash-muted">No events in this period.</p>'}
+  </section>
+
   <div class="dash-row">
     <section class="rot-card dash-half">
       <h2>How providers respond</h2>
@@ -4122,7 +4194,7 @@ function renderDashboard() {
     <section class="rot-card dash-half">
       <h2>Event follow-through</h2>
       ${held.length ? `<p class="dash-muted" style="margin-top:0">Coordinator checklist on the ${held.length} event${held.length === 1 ? '' : 's'} already held in this period.</p>
-        <div class="dash-follow">${follow.map(([lab, n]) => { const pc = dashPct(n, held.length); return `<div class="dash-ftile"><span class="dash-kl">${lab}</span><span class="dash-kv">${pc}%</span>${bar(pc, 100, pc >= 85 ? 'var(--comp-bd)' : 'var(--sched-bd)')}<span class="dash-muted">${n} of ${held.length}</span></div>`; }).join('')}</div>`
+        <div class="dash-follow">${follow.map(([lab, n, base, na]) => { const pc = dashPct(n, base) ?? 0; return `<div class="dash-ftile"><span class="dash-kl">${lab}</span><span class="dash-kv">${base ? pc + '%' : '—'}</span>${bar(pc, 100, pc >= 85 ? 'var(--comp-bd)' : 'var(--sched-bd)')}<span class="dash-muted">${n} of ${base}${na ? ` · ${na} N/A not counted` : ''}</span></div>`; }).join('')}</div>`
         : '<p class="dash-muted">No events held yet in this period.</p>'}
     </section>
   </div>`;
@@ -4360,7 +4432,7 @@ function renderWeek() {
     const numHtml   = isToday
       ? `<div class="week-hdr-num is-today">${d.getDate()}</div>`
       : `<div class="week-hdr-num">${d.getDate()}</div>`;
-    html += `<div class="week-hdr${isWeekend?' is-weekend':''}">
+    html += `<div class="week-hdr${isWeekend?' is-weekend':''}" role="button" tabindex="0" title="See this day${currentUser.isEditor ? ' or add an event' : ''}" onclick="openDayModal('${localYmd(d)}')" onkeydown="if(event.key==='Enter')openDayModal('${localYmd(d)}')">
       <div class="week-hdr-day">${DAYS[d.getDay()]}</div>
       ${numHtml}
     </div>`;
@@ -4489,7 +4561,9 @@ function renderCalendar() {
       poolCell.appendChild(countDiv);
       const namesDiv = document.createElement('div');
       namesDiv.className = 'pool-col-names';
-      namesDiv.textContent = pool.slice(0, 6).map(n => n.split(' ')[0]).join('\n') + (pool.length > 6 ? `\n+${pool.length - 6}` : '');
+      // Everyone on for the week, scrollable in the cell (12/23/26); first name + last initial
+      namesDiv.textContent = pool.map(n => { const w = n.split(' '); return w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}.` : n; }).join('\n');
+      namesDiv.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
       poolCell.appendChild(namesDiv);
       // Hover popup with all names
       const popup = document.createElement('div');
@@ -4537,6 +4611,8 @@ function renderCalendar() {
       numDiv.className = 'day-num';
       numDiv.innerHTML = `<div class="day-num-inner">${dayNum}</div>`;
       cell.appendChild(numDiv);
+      cell.title = 'Click for this day' + (currentUser.isEditor ? ' or to add an event' : '');
+      cell.onclick = (ev) => { if (ev.target.closest('.ev-chip')) return; openDayModal(dateStr); };
 
       if (!other) {
         if (HOLIDAYS[dateStr]) {
@@ -4553,17 +4629,14 @@ function renderCalendar() {
           const t = ctTime(ev.timeRaw, '');
           chip.textContent = (t ? t + ' ' : '') + ev.title;
           chip.title = ev.title;
-          chip.onclick = () => openDetailModal(ev.id);
+          chip.onclick = (e2) => { e2.stopPropagation(); openDetailModal(ev.id); };
           cell.appendChild(chip);
         });
         if (dayEvs.length > MAX_VISIBLE) {
           const more = document.createElement('div');
           more.className = 'more-chip';
           more.textContent = `+${dayEvs.length - MAX_VISIBLE} more`;
-          more.onclick = () => {
-            curWeekStart = getWeekStart(new Date(curYear, curMonth, dayNum));
-            setView('week');
-          };
+          more.onclick = (ev) => { ev.stopPropagation(); openDayModal(dateStr); };
           cell.appendChild(more);
         }
       }
@@ -4756,9 +4829,9 @@ async function openDetailModal(id) {
 
   // Checklist
   const checks = [
-    { label: 'Event coordinator sent', val: ev.followup },
-    { label: 'Social photo captured',  val: ev.photo    },
-    { label: 'Week of email to coordinator sent', val: ev.weekCoord },
+    { label: 'Confirmation email to coordinator', val: ev.followup },
+    { label: 'Follow up email to coordinator', val: ev.weekCoord },
+    { label: `Social photo captured${photoVal(ev.photo) ? ': ' + photoVal(ev.photo) : ''}`, val: photoVal(ev.photo) === 'Yes' ? 'yes' : photoVal(ev.photo) === 'N/A' ? 'NA' : photoVal(ev.photo) === 'No' ? 'No' : '' },
     { label: 'Team event', val: ev.teamEvent },
   ];
   document.getElementById('dm-checklist').innerHTML = checks.map(c => {
@@ -4812,18 +4885,46 @@ function fmtHHMM(v) {
 }
 
 // ── FORM MODAL ────────────────────────────────────────────
-function openNewEventModal() {
+function openNewEventModal(dateStr) {
   editingEventId = null;
   document.getElementById('fm-title').textContent = 'New event';
   document.getElementById('fm-delete-btn').style.display = 'none';
   clearForm();
-  // Default date to today
-  const today = new Date();
-  const todayStr = today.toISOString().split('T')[0];
+  // The clicked date (from the calendar or the day view), else today (local date, not UTC)
+  const todayStr = (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) ? dateStr : localYmd(new Date());
   document.getElementById('f-date').value = todayStr;
   updateProviderHint(todayStr);
   openModal('formModal');
 }
+
+// Day view (12/23/26): click a date in month or week view to see all that day's events
+// (all markets in the current filter) and, for the CE team, schedule a new event on it.
+let dayModalDate = '';
+function openDayModal(dateStr) {
+  dayModalDate = dateStr;
+  const d = dParse(dateStr);
+  document.getElementById('day-title').textContent = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  // Same tab and market filters as the calendar behind it
+  const list = events.filter(e => e.date === dateStr &&
+      (curTab === 'all' || e.status === curTab || (curTab === 'myevents' && isMyEvent(e))) &&
+      (curTab === 'myevents' || eventInMarketFilter(e)))
+    .sort((a, b) => String(a.timeRaw).localeCompare(String(b.timeRaw)));
+  const sat = dAdd(mondayOf(dateStr), 5);
+  const pool = getWeekendPool(sat);
+  document.getElementById('day-body').innerHTML =
+    (HOLIDAYS[dateStr] ? `<div class="holiday-tag" style="font-size:11px;margin-bottom:8px">${escHtml(HOLIDAYS[dateStr])}</div>` : '') +
+    (list.length ? list.map(e => `
+      <button type="button" class="day-ev s-${e.status}" onclick="closeModal('dayModal');openDetailModal('${e.id}')">
+        <span class="day-ev-time">${escHtml(ctTime(e.timeRaw) || '')}</span>
+        <span class="day-ev-main"><strong>${escHtml(e.title || 'Event')}</strong>
+          <span class="day-ev-sub">${escHtml([e.status, marketsOn() ? marketName(eventMarketId(e)) : '', partnersOn() ? partnerName(e.partnerId) : '', e.location && e.location !== 'TBD' ? e.location : ''].filter(Boolean).join(' · '))}</span>
+          <span class="day-ev-sub">${escHtml([e.provider, e.providers].filter(Boolean).join(', ') || 'No provider yet')}</span></span>
+      </button>`).join('') : '<p class="day-empty">No events on this day.</p>') +
+    (pool.length ? `<div class="day-pool"><div class="day-pool-title">${ROT_BY_WEEK.get(mondayOf(dateStr))?.size ? 'On rotation this week' : 'Weekend pool'} · ${pool.length}</div><div class="day-pool-names">${pool.map(escHtml).join(', ')}</div></div>` : '');
+  document.getElementById('day-new-btn').style.display = currentUser.isEditor ? '' : 'none';
+  openModal('dayModal');
+}
+function dayModalNewEvent() { closeModal('dayModal'); openNewEventModal(dayModalDate); }
 
 function openEditFromDetail() {
   const ev = events.find(e => e.id === detailEventId);
@@ -4862,7 +4963,7 @@ function openEditFromDetail() {
   document.getElementById('f-coordcontact').value= ev.coordContact || '';
   const isYes = v => String(v || '').toLowerCase() === 'yes';
   document.getElementById('f-followup').checked  = isYes(ev.followup);
-  document.getElementById('f-photo').checked     = isYes(ev.photo);
+  document.getElementById('f-photo').value       = photoVal(ev.photo) === 'N/A' ? 'NA' : photoVal(ev.photo);
   document.getElementById('f-weekcoord').checked = isYes(ev.weekCoord);
   document.getElementById('f-teamEvent').checked  = ev.teamEvent === 'yes';
 
@@ -4926,7 +5027,8 @@ function clearForm() {
   document.getElementById('f-status').value = 'Scheduled';
   document.getElementById('f-schedby').value = currentUser.name || '';   // new events: the person creating it
   document.getElementById('f-category').value = 'Community Event';
-  ['f-followup','f-photo','f-weekcoord','f-teamEvent'].forEach(id => {
+  document.getElementById('f-photo').value = '';
+  ['f-followup','f-weekcoord','f-teamEvent'].forEach(id => {
     document.getElementById(id).checked = false;
   });
   providerPicker.setTeamEvent(false);
@@ -5006,7 +5108,7 @@ async function saveEvent() {
     duration:    document.getElementById('f-duration').value.trim(),
     notes:    document.getElementById('f-notes').value.trim(),
     followup: document.getElementById('f-followup').checked,
-    photo:    document.getElementById('f-photo').checked,
+    photo:    document.getElementById('f-photo').value,   // 'Yes' | 'No' | 'NA' (the column's choices) | ''
     weekCoord:document.getElementById('f-weekcoord').checked,
     weekCoordDate: editingEventId ? ((events.find(e => e.id === editingEventId) || {}).weekCoordDate || '') : '',
     teamEvent:document.getElementById('f-teamEvent').checked,
@@ -5025,7 +5127,7 @@ async function saveEvent() {
           provider: formData.provider, providers: formData.providers, ceTeam: formData.ceTeam,
           documentLink: formData.docLink, teamEvent: formData.teamEvent ? 'yes' : '',
           followup:  formData.followup  ? 'yes' : '',
-          photo:     formData.photo     ? 'yes' : '',
+          photo:     formData.photo || '',
           weekCoord: formData.weekCoord ? 'yes' : '',
           weekCoordDate: fields.CE_WeekOfCoordinatorSent || '' };
       }
@@ -5155,6 +5257,13 @@ function toggleTier(bodyId, chevId) {
 function openModal(id)  { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+// Back to today in month and week view (12/23/26)
+function goToday() {
+  const t = new Date();
+  curMonth = t.getMonth(); curYear = t.getFullYear();
+  curWeekStart = getWeekStart(t);
+  render();
+}
 function changeMonth(d) {
   if (curView === 'week') {
     // Navigate by week
@@ -5329,6 +5438,10 @@ function mobSelectDate(dateStr) {
   mobRenderStrip();
 }
 
+function mobGoToday() {
+  mobSelDate = new Date(); mobMonth = mobSelDate.getMonth(); mobYear = mobSelDate.getFullYear();
+  if (mobView === 'month') mobRenderStrip(); else mobRenderAgenda();
+}
 function mobChangeMonth(dir) {
   mobMonth += dir;
   if (mobMonth > 11) { mobMonth = 0; mobYear++; }
@@ -5461,6 +5574,13 @@ function mobInit() {
   mobSelDate = new Date();
   mobMonth   = mobSelDate.getMonth();
   mobYear    = mobSelDate.getFullYear();
+  // CE team opens on All events (like desktop); providers keep My events (12/23/26)
+  mobMyEvents = !currentUser.isEditor;
+  document.getElementById('mobDrawerMyEvents').classList.toggle('active', mobMyEvents);
+  document.getElementById('mobDrawerAllEvents').classList.toggle('active', !mobMyEvents);
+  document.getElementById('mobFilterLabel').textContent = mobMyEvents ? 'Showing my events only' : 'Showing all events';
+  document.getElementById('mobFilterDot').style.background = mobMyEvents ? '#C8102E' : 'var(--text3)';
+  document.getElementById('mobNavSub').textContent = mobMyEvents ? 'My Events' : 'All Events';
   mobSetView('month');
 }
 
