@@ -769,6 +769,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .dash-f { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text2); }
 .dash-f select, .dash-f input { font: inherit; font-size: 13px; font-weight: 400; color: var(--text1); padding: 6px 10px; min-height: 36px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); }
 .dash-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.dash-clear { align-self: flex-end; min-height: 36px; }
 .dash-warn { background: var(--sched-bg); color: var(--sched-tx); border: 1px solid var(--sched-bd); border-radius: var(--radius-md); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
 .dash-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .dash-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; display: flex; flex-direction: column; gap: 4px; }
@@ -3799,6 +3800,16 @@ function dashSet(key, val) {
   if (key === 'period' && val === 'custom' && !DASH.from) { const t = dashToday(); DASH.from = `${t.slice(0, 4)}-01-01`; DASH.to = t; }
   renderDashboard();
 }
+// Clear filters (12/23/26): back to all markets, clinics, providers and categories; the period stays
+function dashClearFilters() {
+  DASH.clinic = ''; DASH.provider = ''; DASH.category = '';
+  DASH.markets = marketsOn() ? new Set(MARKETS.filter(m => m.active).map(m => m.id)) : null;
+  renderDashboard();
+}
+function dashFiltered() {
+  const allMk = !marketsOn() || !DASH.markets || MARKETS.filter(m => m.active).every(m => DASH.markets.has(m.id));
+  return !!(DASH.clinic || DASH.provider || DASH.category || !allMk);
+}
 function dashToggleMarket(id) {
   const all = MARKETS.filter(m => m.active).map(m => m.id);
   if (!DASH.markets) DASH.markets = new Set(all);
@@ -4108,6 +4119,7 @@ function renderDashboard() {
       <option value="Physician Meeting"${sel('Physician Meeting', DASH.category)}>Physician events</option>
       <option value="team"${sel('team', DASH.category)}>Team events</option>
     </select></label>
+    ${dashFiltered() ? `<button type="button" class="rot-btn dash-clear" onclick="dashClearFilters()"><i class="ti ti-filter-off" aria-hidden="true"></i> Clear filters</button>` : ''}
   </div>
   ${DASH.confError ? `<div class="dash-warn">Couldn't load provider confirmations, so the response numbers are missing. Click Refresh to try again.</div>` : ''}
 
