@@ -908,6 +908,8 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .rot-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; cursor: pointer; }
 .rot-opt.current { border: 2px solid var(--brand); background: var(--brand-light); }
 .rot-opt.disabled { opacity: .55; cursor: default; background: var(--surface2); }
+.rot-opt.warn { border-color: var(--sched-bd); background: var(--sched-bg); }
+.rot-opt.warn .rot-opt-side { color: var(--sched-tx); font-weight: 600; }
 .rot-opt input { accent-color: var(--brand); width: 16px; height: 16px; }
 .rot-opt-main { flex: 1; }
 .rot-opt-side { font-size: 12px; color: var(--text2); }
@@ -2899,6 +2901,15 @@ function ctTime(raw, tbdLabel = 'Time TBD') {
   if (isTimeTBD(raw)) return tbdLabel;
   return new Date(raw).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'America/Chicago'});
 }
+// Set to true once CE_DocumentLink is changed to "Multiple lines of text" (no 255-character limit)
+const DOC_LINK_LONG_OK = false;
+// Links typed without https:// (e.g. "fitmjc.sharepoint.com/…") would open as a page inside the app; add it (12/28/26)
+function fixLink(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return t;           // https:, http:, mailto: …
+  return 'https://' + t.replace(/^\/+/, '');
+}
 // Social photo captured: Yes / No / N/A (older events stored 'yes')
 function photoVal(v) { const t = String(v || '').trim().toLowerCase(); return t === 'yes' ? 'Yes' : t === 'no' ? 'No' : (t === 'na' || t === 'n/a') ? 'N/A' : ''; }
 // Category labels: the stored SharePoint value stays 'Physician Meeting'; the CE team calls it Physician Event (12/14/26)
@@ -3586,34 +3597,47 @@ function rotChangeYear(y) {
 }
 
 // Swap / remove one provider's week
+// Move a provider's week (12/28/26): any month of the rotation year; blacked-out weeks can be chosen
+// (with a confirm) for when the provider has agreed to work it. Closed weeks, leave and weeks they're
+// already on stay unavailable.
+function rotSwapOpts(mon, email, month) {
+  const p = PROVIDER_ROSTER.find(x => x.email === email) || { email };
+  return rotationWeeks(ROT.year).filter(w => w.month === month).map(w => {
+    const count = rotWeekRows(w.mon).length;
+    const isCur = w.mon === mon;
+    const taken = !isCur && ROT.draft.has(rotKey(w.mon, email));
+    const closed = CLOSED_SATS[w.sat];
+    const leave = !closed && onLeaveWeek(p, w.sat);
+    const blk = !closed && !leave && BLACKOUT_SET.has(`${email}|${w.sat}`);
+    const hol = HOLIDAY_SATS[w.sat];
+    const pref = hol ? p.holidayPrefs?.[normHoliday(hol)] : null;
+    const off = !isCur && (taken || closed || leave);
+    const note = isCur ? 'current' : taken ? 'already on' : closed ? `closed (${closed})` : leave ? 'on leave' : blk ? `blacked out · ${count} on` : `${count} on`;
+    return `<label class="rot-opt${isCur ? ' current' : ''}${off ? ' disabled' : ''}${blk && !isCur ? ' warn' : ''}">
+      <input type="radio" name="rotSwapWeek" value="${w.mon}" data-blk="${blk ? 1 : 0}" ${isCur ? 'checked' : ''} ${off ? 'disabled' : ''}>
+      <span class="rot-opt-main">Week of ${fmtShort(w.mon)}${hol ? ` · ${escHtml(hol)}${pref ? ` (ranked ${pref})` : ''}` : ''}</span>
+      <span class="rot-opt-side">${note}</span>
+    </label>`;
+  }).join('') || '<p class="rot-swap-note">No weeks in this month.</p>';
+}
 function rotOpenSwap(mon, email) {
   const r = ROT.draft.get(rotKey(mon, email));
   if (!r) return;
   const p = PROVIDER_ROSTER.find(x => x.email === email) || { name: r.name, email };
   const t = tierOn(p, mon);
-  const weeks = rotMonthWeeks();
-  const opts = weeks.map(w => {
-    const count = rotWeekRows(w.mon).length;
-    const isCur = w.mon === mon;
-    const taken = !isCur && ROT.draft.has(rotKey(w.mon, email));
-    const out = isOut(email, w.sat);
-    const hol = HOLIDAY_SATS[w.sat];
-    const pref = hol ? p.holidayPrefs?.[normHoliday(hol)] : null;
-    const note = isCur ? 'current' : taken ? 'already on' : out ? 'blacked out' : '';
-    return `<label class="rot-opt${isCur ? ' current' : ''}${(taken || out) && !isCur ? ' disabled' : ''}">
-      <input type="radio" name="rotSwapWeek" value="${w.mon}" ${isCur ? 'checked' : ''} ${(taken || out) && !isCur ? 'disabled' : ''}>
-      <span class="rot-opt-main">Week of ${fmtShort(w.mon)}${hol ? ` · ${escHtml(hol)}${pref ? ` (ranked ${pref})` : ''}` : ''}</span>
-      <span class="rot-opt-side">${note || `${count} on`}</span>
-    </label>`;
-  }).join('');
+  const curMonthOfWeek = Number(dAdd(mon, 5).slice(5, 7));
+  const monthOpts = MONTH_ABBR.map((m, i) => `<option value="${i + 1}"${i + 1 === curMonthOfWeek ? ' selected' : ''}>${m} ${ROT.year}</option>`).join('');
   rotShowModal(`
     <div class="modal-head"><div class="modal-head-top"><div class="modal-title">${escHtml(p.name)}</div>
       <button class="modal-close" onclick="rotCloseModal()" aria-label="Close"><i class="ti ti-x"></i></button></div>
       <div class="rot-swap-facts">Track ${p.hireDate ? trackOf(p) : '—'} · ${p.hireDate ? `hired ${fmtShort(p.hireDate)}, ${p.hireDate.slice(0,4)}` : 'no hire date'} · ${escHtml(t.label)}</div></div>
     <div class="modal-body">
-      <div class="section-label">${MONTH_ABBR[ROT.month - 1]} ${ROT.year} — move this week to</div>
-      <div class="rot-opts">${opts}</div>
-      <p class="rot-swap-note">Only this week changes. Moved weeks are marked as changed by hand and kept if you regenerate.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
+        <div class="section-label" style="margin:0">Move the week of ${fmtShort(mon)} to</div>
+        <select class="form-select" style="width:auto" aria-label="Month" onchange="document.getElementById('rotSwapOpts').innerHTML = rotSwapOpts('${mon}','${escHtml(email)}', Number(this.value))">${monthOpts}</select>
+      </div>
+      <div class="rot-opts" id="rotSwapOpts">${rotSwapOpts(mon, email, curMonthOfWeek)}</div>
+      <p class="rot-swap-note">Only this week changes. You can pick a week they blacked out if they've agreed to work it; you'll be asked to confirm. Moved weeks are marked as changed by hand and kept if you regenerate.</p>
     </div>
     <div class="modal-foot rot-modal-foot">
       <button class="rot-btn" onclick="rotRemove('${mon}','${escHtml(email)}')"><i class="ti ti-trash"></i> Remove from this week</button>
@@ -3626,6 +3650,7 @@ function rotApplySwap(mon, email) {
   const sel = document.querySelector('input[name="rotSwapWeek"]:checked');
   if (!sel || sel.value === mon) { rotCloseModal(); return; }
   const r = ROT.draft.get(rotKey(mon, email));
+  if (sel.dataset.blk === '1' && !confirm(`${r.name} blacked out the week of ${fmtShort(sel.value)} in their availability survey.\n\nMove them there anyway (for example, they've agreed to work it)?`)) return;
   ROT.draft.delete(rotKey(mon, email));
   ROT.draft.set(rotKey(sel.value, email), { ...r, id: undefined, weekStart: sel.value, source: 'Manual' });
   ROT.dirty = true; rotCloseModal(); renderRotation();
@@ -4760,7 +4785,7 @@ async function openDetailModal(id) {
   const docSection = document.getElementById('dm-doclink-section');
   const docBtn = document.getElementById('dm-doclink-btn');
   if (docLink) {
-    docBtn.href = docLink;
+    docBtn.href = fixLink(docLink);
     docSection.style.display = '';
   } else {
     docSection.style.display = 'none';
@@ -5073,6 +5098,13 @@ async function saveEvent() {
     showToast('Add an end time? If it isn’t known yet, click Save again.');
     return;
   }
+  // CE_DocumentLink is a single line of text in SharePoint (255 characters max)
+  const dl = fixLink(document.getElementById('f-doclink').value);
+  if (dl.length > 255 && !DOC_LINK_LONG_OK) {
+    showToast(`That document link is ${dl.length} characters; SharePoint keeps 255. Use Share → Copy link for a short link, or ask Jim to widen the column.`, 'error');
+    document.getElementById('f-doclink').focus();
+    return;
+  }
   // Community partner: required on every event; a new name is added to CE Partners after a check
   let partnerId = '';
   if (partnersOn()) {
@@ -5108,7 +5140,7 @@ async function saveEvent() {
     status:      document.getElementById('f-status').value,
     category:    document.getElementById('f-category').value,
     coordContact:document.getElementById('f-coordcontact').value.trim(),
-    docLink:     document.getElementById('f-doclink').value.trim(),
+    docLink:     fixLink(document.getElementById('f-doclink').value),
     location:    document.getElementById('f-location').value.trim(),
     address:  document.getElementById('f-address').value.trim(),
     provider: providerPicker.getValue(),
